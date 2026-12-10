@@ -1,0 +1,662 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DeepSeek Flash 系列 — 读懂 DeepSeek 的战略选择 | Ning Zhang</title>
+  <meta name="description" content="从性价比战线出发，拆解 DeepSeek 为什么坚持效率优先的战略选择，以及 MoE、Engram、FP4、MLA 到 CSA2、DSpark 与 CED 的完整技术演进。">
+  <meta name="theme-color" content="#f8f7f3">
+  <link rel="canonical" href="https://johnning2333.github.io/blog/deepseek-flash-strategy/">
+  <link rel="stylesheet" href="../../style.css">
+  <link rel="stylesheet" href="../blog.css">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <meta property="og:title" content="DeepSeek Flash 系列 — 读懂 DeepSeek 的战略选择">
+  <meta property="og:description" content="从性价比竞争、三重视角动机到 MoE/Engram/FP4/CSA2/DSpark/CED 完整技术执行拆解，含 22 张配图与 3 组可交互演示。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://johnning2333.github.io/blog/deepseek-flash-strategy/">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('nz-theme');
+        if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <div class="reading-progress" aria-hidden="true"></div>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <div class="page article-page">
+    <header class="topbar">
+      <a class="wordmark" href="../../" aria-label="Ning Zhang home">NZ<span>.</span></a>
+      <nav aria-label="Main navigation">
+        <a href="../../#research">Research</a>
+        <a href="../" class="active">Blog</a>
+        <a href="../../#publications">Publications</a>
+        <a href="../../#experience">Experience</a>
+      </nav>
+      <div class="topbar-actions">
+        <a class="github" href="https://github.com/johnning2333">GitHub <span aria-hidden="true">↗</span></a>
+        <button class="theme-toggle" type="button" data-theme-toggle aria-label="Toggle color theme" title="Toggle light / dark theme">☾</button>
+      </div>
+    </header>
+
+    <main id="main">
+      <header class="article-header">
+        <a class="breadcrumb" href="../">← 返回 Blog 列表</a>
+        <div class="article-kicker">
+          <span class="blog-badge">Deep Dive</span>
+          <span>2026-09-17 · 修订于 2026-10-23</span>
+          <span>约 11,000 字 · 阅读约 20 分钟</span>
+        </div>
+        <h1 class="article-title">DeepSeek Flash 系列 — 读懂 DeepSeek 的战略选择</h1>
+        <p class="article-subtitle">
+          从 2026 年 7 月 31 日的性价比竞争切入，拆解 DeepSeek 为什么把效率放在第一位，以及 MoE、Engram、FP4、MLA → DSA → CSA/HCA → CSA2、DSpark 与 CED 这套技术组合如何把推理成本持续压低。
+        </p>
+        <div class="blog-tags">
+          <span class="blog-tag">DeepSeek</span>
+          <span class="blog-tag">LLM Strategy</span>
+          <span class="blog-tag">Inference Efficiency</span>
+          <span class="blog-tag">Architecture</span>
+          <span class="blog-tag">KV Cache</span>
+        </div>
+        <div class="article-header-meta">
+          <span>作者：张宁（Ning Zhang）</span>
+          <span>22 张配图（点击可放大）· 3 组可交互图解</span>
+          <a href="https://github.com/johnning2333/deepseek-sharing" target="_blank" rel="noopener">原稿与素材仓库 ↗</a>
+        </div>
+      </header>
+
+      <div class="article-shell">
+        <article class="prose">
+          <details class="toc-mobile">
+            <summary>文章目录</summary>
+            <ul class="toc-list" style="margin-top:12px;">
+              <li><a class="toc-h2" href="#sec-1">1. DeepSeek 的战略选择与竞争格局</a></li>
+<li><a class="toc-h3" href="#sec-1-1">1.1 Flash 模型带来的性价比竞争</a></li>
+<li><a class="toc-h3" href="#sec-1-2">1.2 DeepSeek 与主流厂商的战略选择</a></li>
+<li><a class="toc-h2" href="#sec-2">2. 效率优先的战略动因与竞争优势</a></li>
+<li><a class="toc-h3" href="#sec-2-1">2.1 梁老板视角：资源、商业竞争与人才组织</a></li>
+<li><a class="toc-h3" href="#sec-2-2">2.2 产品体验视角：让足够好的能力大规模可用</a></li>
+<li><a class="toc-h3" href="#sec-2-3">2.3 R&amp;D 视角：为下一代模型扩大探索空间</a></li>
+<li><a class="toc-h2" href="#sec-3">3. 从效率战略到技术执行</a></li>
+<li><a class="toc-h3" href="#sec-3-1">3.1 效率优化的方向与重点变化</a></li>
+<li><a class="toc-h3" href="#sec-3-2">3.2 参数效率与低精度计算</a></li>
+<li><a class="toc-h4" href="#sec-3-2-1">3.2.1 Flash 的 MoE 改动与 Engram 记忆扩展</a></li>
+<li><a class="toc-h4" href="#sec-3-2-2">3.2.2 FP4 与量化感知训练：精度和成本的取舍</a></li>
+<li><a class="toc-h3" href="#sec-3-3">3.3 Attention 与 KV Cache 优化</a></li>
+<li><a class="toc-h4" href="#sec-3-3-1">3.3.1 MLA 与 DSA：提高 KV 读取与注意力计算效率</a></li>
+<li><a class="toc-h4" href="#sec-3-3-2">3.3.2 CSA/HCA 与 CSA2：提高 KV 存储效率</a></li>
+<li><a class="toc-h3" href="#sec-3-4">3.4 输出与输入阶段的推理加速</a></li>
+<li><a class="toc-h4" href="#sec-3-4-1">3.4.1 从 MTP 到 DSpark：草稿生成与验证调度</a></li>
+<li><a class="toc-h4" href="#sec-3-4-2">3.4.2 CED：减少输入阶段的计算</a></li>
+<li><a class="toc-h3" href="#sec-3-5">3.5 算法与系统的协同落地</a></li>
+<li><a class="toc-h2" href="#sec-4">4. 总结</a></li>
+<li><a class="toc-h3" href="#sec-4-1">4.1 全文回顾</a></li>
+<li><a class="toc-h3" href="#sec-4-2">4.2 技术执行中的启发</a></li>
+<li><a class="toc-h2" href="#references">参考文献</a></li>
+            </ul>
+          </details>
+
+<aside class="callout callout-lead"><p>🥷 <strong>个人暴论：DeepSeek-V4-Flash 是 2026 年对大模型竞争格局影响最大的模型产品</strong></p></aside>
+
+<h2 id="sec-1">1. DeepSeek 的战略选择与竞争格局<a class="heading-anchor" href="#sec-1" aria-label="Link to section">#</a></h2>
+
+<h3 id="sec-1-1">1.1 Flash 模型带来的性价比竞争<a class="heading-anchor" href="#sec-1-1" aria-label="Link to section">#</a></h3>
+
+<p>最近常被提起的“DeepSeek 斩杀线”，把大模型竞争中的成本问题摆到了台前：相近的能力，完成同样任务的成本可以差多少。先把时间拉回到 2026 年 7 月 31 日，看看 DeepSeek-V4-Flash-0731 正式发布时的竞争格局。</p>
+
+<figure class="article-figure">
+  <img src="assets/04-aa-0731-official.jpg" alt="2026 年 7 月 31 日 Artificial Analysis 同期评测：上半图为能力排名，下半图为能力与任务成本；DeepSeek V4 Flash 0731 与 Luna max 均位于当时的帕累托前沿。" width="2200" height="2141" loading="lazy" decoding="async">
+  <figcaption>图源：Artificial Analysis 2026 年 7 月 31 日评测 <a class="cite" href="https://artificialanalysis.ai/articles/deepseek-v4-flash-0731-scores-50-on-the-artificial-analysis-intelligence-index-10-points-above-previous-deepseek-v4-flash" target="_blank" rel="noopener">[1]</a>，采用当时的 Intelligence Index v4.1 和 API 价格。</figcaption>
+</figure>
+
+<p><strong>图里的 Luna max 已采用降价 80% 后的价格。</strong> 按 OpenAI 官方公告的日期，就在 DeepSeek-V4-Flash-0731 正式发布的前一天——<strong>2026 年 7 月 30 日</strong>——OpenAI 一次性把 GPT-5.6 Luna 的 API 价格降低了 <strong>80%</strong>：每百万 token 的输入价格从 1 美元降到 0.20 美元，输出价格从 6 美元降到 1.20 美元。这次大降价把 Luna 的成本位置明显向左推，让它以更低的价格加入了这条性价比战线。 <a class="cite" href="https://openai.com/index/advancing-the-price-performance-frontier-with-gpt-5-6/" target="_blank" rel="noopener">[2]</a></p>
+
+<p><strong>0731 的任务成本仍比降价后的 Luna max 低约 60%。</strong> AA 同期评测中，两者的能力指数只差 1 分：Luna max 为 51，0731 为 50。即使面对大幅降价后的 Luna，DeepSeek 仍在相近的能力水平上留出了明显的成本空间。 <a class="cite" href="https://artificialanalysis.ai/articles/deepseek-v4-flash-0731-scores-50-on-the-artificial-analysis-intelligence-index-10-points-above-previous-deepseek-v4-flash" target="_blank" rel="noopener">[1]</a></p>
+
+<p>再把时间推到 9 月 11 日，GLM-5.3-Flash 等后续模型已经改变了左上角的竞争格局。</p>
+
+<figure class="article-figure">
+  <img src="assets/01-intelligence-cost.webp" alt="2026 年 9 月 11 日 Artificial Analysis 能力—任务成本图：展示从 646 个模型中选出的 26 个模型，GLM-5.3-Flash 位于左上角绿色区间的帕累托前沿。" width="2310" height="1290" loading="lazy" decoding="async">
+  <figcaption>截图时间：2026 年 9 月 11 日。两图采用各自时点的评测与价格口径，期间 AA 指数从 v4.1 更新到 v4.3，分数变化不能直接解释为模型能力的升降。 <a class="cite" href="https://artificialanalysis.ai/articles/artificial-analysis-intelligence-index-v4-3" target="_blank" rel="noopener">[3]</a></figcaption>
+</figure>
+
+<p>截至这张截图，GLM-5.3-Flash 已经站上了绿色区间的帕累托前沿。这片区域的领先者会变化，0731 的意义可以理解为把“相近能力下大幅降低成本”这条竞争路线推到了台前。</p>
+
+<p>这与 Anthropic 围绕 Coding 形成竞争焦点有相似之处：DeepSeek 把效率与成本摆到了更醒目的位置。对应到公司的战略选择，就能看到两条战线：一条是右上角的高价区，争取领先智能带来的溢价；另一条是左上角的性价比区，紧跟前沿能力，把效率做上去，押注以较低的短期溢价换取更长期的应用生态位。</p>
+
+<p>用一个不完全贴切的比喻来理解这种分野，就有点像苹果与安卓对长期生态位的争夺。</p>
+
+<figure class="article-figure">
+  <img src="assets/02-apple-android.webp" alt="图片以手机战争为喻，对比苹果和安卓路线。苹果路线强调单台赚得多，领先体验换取高溢价；安卓路线追求更多用户与开发者，追近体验降低门槛。两者均争夺长期生态位。图中苹果手机旁有“苹果路线”“单台赚得多”“领先体验，换取高溢价”字样，安卓手机旁有“安卓路线”“更多用户与开发者”“追近体验，降低门槛”字样，直观呈现两种路线的差异。" width="1659" height="948" loading="lazy" decoding="async">
+  <figcaption>一个手机战争的例子</figcaption>
+</figure>
+
+<p><strong>左上角的低成本普及，更可能改变竞争格局。</strong> 过去几年，模型能力反复经历“领先—追赶—追平”。如果这一趋势延续，今天令人惊艳的能力，也可能在随后 6—12 个月里被更便宜的模型追近。随着算力投入、训练数据和反馈质量不断改善，右上角继续抬高能力上限；而谁能更早把足够强的能力做到足够便宜，谁就更可能改变哪些应用值得做、能够服务多少用户，以及开发者把谁当作默认选择。</p>
+
+<h3 id="sec-1-2">1.2 DeepSeek 与主流厂商的战略选择<a class="heading-anchor" href="#sec-1-2" aria-label="Link to section">#</a></h3>
+
+<aside class="callout"><p>🧑‍🦽 楚汉争霸时，刘邦退守汉中，不争一时之关中；暗度陈仓，再取三秦而争天下。</p></aside>
+
+<div class="embed-card">
+  <div class="embed-bar">
+    <span class="embed-tag">Interactive</span>
+    <span class="embed-title">2026 模型价格与发布节奏时间轴</span>
+    <div class="embed-actions">
+      <button class="embed-btn" type="button" data-embed-expand="pricing-timeline" data-expanded="false">展开全部</button>
+      <a class="embed-open" href="embeds/model-pricing-timeline.html" target="_blank" rel="noopener">新窗口打开 ↗</a>
+    </div>
+  </div>
+  <iframe class="embed-frame" src="embeds/model-pricing-timeline.html?embed=1" title="2026 模型价格与发布节奏时间轴" data-embed-id="pricing-timeline" data-height-mode="auto" data-default-height="600px" style="height:600px" loading="lazy"></iframe>
+  <div class="embed-hint">提示：支持在图内滚动查看完整时间轴，点击右上角“展开全部”或“新窗口打开”浏览全部型号报价。</div>
+</div>
+
+<p>沿着这两条战线，可以对各家厂商的战略选择作出以下观察与解读：</p>
+
+<figure class="article-figure">
+  <img src="assets/03-strategy-map.webp" alt="图片是一幅战略示意图，以山地地形为背景，标注了“高价值·沃野平原”和“性价比·险隘山谷”两条战线。图中分布着多个模型，如Anthropic Coding、OpenAI主力、OpenAI - Luna、Meta Muse Spark、DeepSeek、Z.AI GLM5.3 - Flash、MoonShot、MiniMax、Alibaba多尺寸路线、Seed隐身中等。箭头指向不同模型，显示其战略选择。该图与上下文紧密相关，直观呈现了各模型在两条战线上的战略部署，如DeepSeek完全放弃高价值区、All in性价比战线，Anthropic依旧保持All in Coding等战略选择。" width="1672" height="941" loading="lazy" decoding="async">
+  <figcaption>幻想中的战略示意图</figcaption>
+</figure>
+
+<ul>
+<li>
+<p><strong>DeepSeek</strong>：完全放弃高价值区（“<strong>不要为了大一点的芝麻，放弃AGI的西瓜</strong>”），All in性价比战线；</p>
+</li>
+<li>
+<p><strong>Anthropic</strong>：依旧保持之前All in Coding的战略聚焦，目前更关注高价值战线；</p>
+</li>
+<li>
+<p><strong>OpenAI</strong>：继去年同时押注C端、视频生成、生图，OAI吃到了不聚焦的战术失利之后；OAI再次秉持着“我全都要”风格，使用Luna分兵来参与性价比区的战争；</p>
+</li>
+<li>
+<p><strong>Z.AI</strong>：继去年尝到了All in Coding的战略胜利之后，推出 GLM5.3-Flash 开始学OpenAI选择双线作战；</p>
+</li>
+<li>
+<p><strong>MoonShot</strong>：All in Kimi-K3，在高价值战线拿到了一张生存的船票；</p>
+</li>
+<li>
+<p><strong>Meta</strong>：直接放弃了高价值区，Muse Spark 1.2-1.3直接去性价比战线和DeepSeek近身肉搏；</p>
+</li>
+<li>
+<p><strong>Google</strong>：发了多版Flash模型，本轮战术性放弃了高价值区的战斗，加入了对性价比战线；</p>
+</li>
+<li>
+<p><strong>MiniMax</strong>：努力活在随便哪个区；</p>
+</li>
+<li>
+<p><strong>Seed</strong>：隐身中；</p>
+</li>
+<li>
+<p><strong>Alibaba</strong>：继续维持之前多尺寸路线，再次我全都要；</p>
+</li>
+</ul>
+
+<h2 id="sec-2">2. 效率优先的战略动因与竞争优势<a class="heading-anchor" href="#sec-2" aria-label="Link to section">#</a></h2>
+
+<aside class="callout"><p>🧑‍🦽 <strong>幻想时刻</strong>：假如你是梁文锋，你为什么会这么做......</p></aside>
+
+<p>从老板、产品和 R&amp;D 三个视角看，共同得出“效率优先”的选择。</p>
+
+<h3 id="sec-2-1">2.1 梁老板视角：资源、商业竞争与人才组织<a class="heading-anchor" href="#sec-2-1" aria-label="Link to section">#</a></h3>
+
+<p><strong>资金与算力需要兼顾训练、迭代和线上服务。</strong> 面对资源更充足的国际大厂，DeepSeek 更需要算清有限资源的投入顺序。资金和算力既要支撑基础模型训练，也要支撑后训练实验、持续迭代和线上推理，不能只算“训出一个模型”的账。让同样的预算做更多实验、服务更多请求，比单纯追求投入规模更有战略价值。</p>
+
+<p><strong>高价值客户的信任，是后来者需要跨过的门槛。</strong> OpenAI 和 Anthropic 已经优先占据了一批高价值、低容错用户的心智，Coding、金融、医疗和专业研究都属于值得观察的场景。这些用户一次出错的损失，可能远高于模型调用费用，因此更愿意为自己信任的能力支付溢价。即使后来者在部分评测中追近，甚至价格明显更低，也未必能让他们立即迁移。这种先发位置既带来高支付意愿的需求，也让领先厂商更有机会接触复杂的真实任务与专业反馈。从更广泛的开发者与应用市场切入，则有机会用成本优势争取新的客户。</p>
+
+<p><strong>组织带宽有限，需要对产品线作出取舍。</strong> 基础模型、多模态、消费产品、企业服务和开发者平台，需要不同的人才与执行体系，不能只靠增加资金就同时做好。真正稀缺的还包括关键人才的精力、管理者的注意力和跨团队协同能力。把有限人力集中在能够反复复用的模型与系统能力上，让开发者和合作伙伴承接更多应用，是一种深思熟虑后的取舍。</p>
+
+<figure class="article-figure">
+  <img src="assets/28-agi-focus.webp" alt="组织聚焦配图：去别的地方玩，不要耽误 AGI 训练。" width="1280" height="1107" loading="lazy" decoding="async">
+  <figcaption>组织聚焦配图：去别的地方玩，不要耽误 AGI 训练。</figcaption>
+</figure>
+
+<h3 id="sec-2-2">2.2 产品体验视角：让足够好的能力大规模可用<a class="heading-anchor" href="#sec-2-2" aria-label="Link to section">#</a></h3>
+
+<p><strong>大量日常需求，已经跨过模型能力“够用”的门槛。</strong> 对普通用户的问答、写作、翻译和资料整理，当前模型已能满足其中相当一部分需求。能力达到要求后，回答是否及时、服务是否稳定、使用是否方便，会更直接地影响体验。降低单次服务的资源消耗，也让有限算力有机会承接更多用户和更高的使用频次。</p>
+
+<p><strong>开发者需要把“做得出来”变成“长期跑得起”。</strong> 当模型已能完成目标任务，开发者还要考虑接入是否方便、调用是否稳定，以及每增加一个用户要付出多少成本。Agent 的多轮推理、工具调用和重试会不断累加账单与等待时间。推理更便宜、更快，才能让更多应用从演示走向持续运行，也更有机会成为开发者的默认选择。</p>
+
+<h3 id="sec-2-3">2.3 R&amp;D 视角：为下一代模型扩大探索空间<a class="heading-anchor" href="#sec-2-3" aria-label="Link to section">#</a></h3>
+
+<p><strong>优化推理，也是在解决 RL 的关键卡点：rollout。</strong> 大模型的强化学习需要先生成回答或与环境交互，得到一批轨迹（rollout），再根据奖励更新参数。长推理、多轮工具调用和同题多次采样，都会放大这笔生成开销；少数特别长的轨迹还会拖慢整批训练。V4.1 报告明确将 rollout 的长尾问题列为训练效率的主要瓶颈。 <a class="cite" href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf" target="_blank" rel="noopener">[12，§5.2]</a></p>
+
+<p><strong>要大规模探索有效的 RL 训练范式，优化推理是绕不过去的门槛。</strong> 推理更快、更省，同样的预算才有空间覆盖更多任务、尝试更长的交互，并反复比较不同的奖励与训练方案。V4.1 的 DSpark 就同时用于在线服务和 RL 采样加速。效率投入因此有两份回报：降低当下的服务成本，也扩大下一轮模型训练的探索空间。 <a class="cite" href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf" target="_blank" rel="noopener">[12，§2.4.3]</a></p>
+
+<p><strong>效率能力的持续积累，会成为下一代研发的起点。</strong> 从 MoE、MLA 到低精度、缓存压缩与生成加速，DeepSeek 长期围绕计算和存储开销做改进。这些积累既支撑当前版本的性价比，也让后续研发可以在已有基础上扩大实验规模。沿着历代工作，可以看到这条路线的延续：</p>
+
+<div class="table-wrap"><table><thead><tr><th>模型</th><th>论文完整名称</th><th>论文日期</th></tr></thead><tbody><tr><td>DeepSeek LLM</td><td>DeepSeek LLM: Scaling Open-Source Language Models with Longtermism <a class="cite" href="https://arxiv.org/abs/2401.02954" target="_blank" rel="noopener">[4]</a></td><td>2024/1/5</td></tr><tr><td>DeepSeekMoE</td><td>DeepSeekMoE: Towards Ultimate Expert Specialization in Mixture-of-Experts Language Models <a class="cite" href="https://arxiv.org/abs/2401.06066" target="_blank" rel="noopener">[5]</a></td><td>2024/1/11</td></tr><tr><td>DeepSeek-V2</td><td>DeepSeek-V2: A Strong, Economical, and Efficient Mixture-of-Experts Language Model <a class="cite" href="https://arxiv.org/abs/2405.04434" target="_blank" rel="noopener">[6]</a></td><td>2024/5/7</td></tr><tr><td>DeepSeek-V3</td><td>DeepSeek-V3 Technical Report <a class="cite" href="https://arxiv.org/abs/2412.19437" target="_blank" rel="noopener">[7]</a></td><td>2024/12/27</td></tr><tr><td>DeepSeek-R1／R1-Zero</td><td>DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning <a class="cite" href="https://arxiv.org/abs/2501.12948" target="_blank" rel="noopener">[8]</a></td><td>2025/1/22</td></tr><tr><td>DeepSeek-V3.2-Exp</td><td>DeepSeek-V3.2-Exp: Boosting Long-Context Efficiency with DeepSeek Sparse Attention <a class="cite" href="https://github.com/deepseek-ai/DeepSeek-V3.2-Exp/blob/main/DeepSeek_V3_2.pdf" target="_blank" rel="noopener">[9]</a></td><td>2025-09-29*</td></tr><tr><td>DeepSeek-V3.2／Speciale</td><td>DeepSeek-V3.2: Pushing the Frontier of Open Large Language Models <a class="cite" href="https://arxiv.org/abs/2512.02556" target="_blank" rel="noopener">[10]</a></td><td>2025/12/2</td></tr><tr><td>DeepSeek-V4</td><td>DeepSeek-V4: Towards Highly Efficient Million-Token Context Intelligence <a class="cite" href="https://arxiv.org/abs/2606.19348" target="_blank" rel="noopener">[11]</a></td><td>2026/4/26</td></tr><tr><td>DeepSeek-V4.1-Flash</td><td>DeepSeek-V4.1-Flash: Pushing the Limits of KV Cache Compression <a class="cite" href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf" target="_blank" rel="noopener">[12]</a></td><td>2026-09-10*</td></tr></tbody></table></div>
+
+<figure class="article-figure">
+  <img src="assets/27-efficiency-three-perspectives.webp" alt="老板、产品与 R&amp;D 三个视角：有限资源、规模化使用与 rollout 成本，共同指向提升推理效率。" width="1672" height="941" loading="lazy" decoding="async">
+  <figcaption>三个视角汇到同一方向：提升推理效率，让有限资源同时支撑商业规模、产品体验和研发探索。</figcaption>
+</figure>
+
+<h2 id="sec-3">3. 从效率战略到技术执行<a class="heading-anchor" href="#sec-3" aria-label="Link to section">#</a></h2>
+
+<p><strong>效率战略需要拆成具体的优化目标，再落实到技术选择与工程执行。</strong> 沿着第二章的分析，接下来可以从降低训练成本、支撑更长上下文、提高生成速度等目标出发，逐一找到计算、缓存和通信中的主要瓶颈，再看 DeepSeek 如何选择优化环节，将架构设计、训练方法与服务系统配合起来，最终把局部改进转化为整体效率。</p>
+
+<h3 id="sec-3-1">3.1 效率优化的方向与重点变化<a class="heading-anchor" href="#sec-3-1" aria-label="Link to section">#</a></h3>
+
+<p><strong>效率优化可以从四处入手：少算、少存、少搬数据、少等通信。</strong> 先看模型训练和推理中有哪些开销，再看 DeepSeek 在不同时期把力气花在哪里。</p>
+
+<div class="table-wrap"><table><thead><tr><th>优化方向</th><th>主要开销</th><th>希望达到的效果</th><th>DeepSeek 对应动作与时间</th></tr></thead><tbody><tr><td>少算：减少计算</td><td>激活参数、Attention、草稿生成与验证</td><td>完成同样任务，需要的运算更少</td><td><strong>2024-01-11</strong>：DeepSeekMoE <a class="cite" href="https://arxiv.org/abs/2401.06066" target="_blank" rel="noopener">[5]</a>，细分专家、设置共享专家，提高稀疏计算效率。<br><strong>2024-02-05</strong>：GRPO <a class="cite" href="https://arxiv.org/abs/2402.03300" target="_blank" rel="noopener">[13]</a>，省去独立 Critic 的训练和计算。<br><strong>2025-09-29</strong><em>：DSA（V3.2-Exp） <a class="cite" href="https://github.com/deepseek-ai/DeepSeek-V3.2-Exp/blob/main/DeepSeek_V3_2.pdf" target="_blank" rel="noopener">[9]</a>，只对选中的历史位置做主注意力计算。<br><strong>2026-07-06</strong>：DSpark <a class="cite" href="https://arxiv.org/abs/2607.05147" target="_blank" rel="noopener">[14]</a>，用草稿与验证减少大模型串行生成轮数。<br><strong>2026-09-10</strong></em>：CED（V4.1） <a class="cite" href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash" target="_blank" rel="noopener">[15]</a>，减少长输入经过 decoder 的计算。</td></tr><tr><td>少存：节省存储</td><td>权重、KV Cache、临时缓冲</td><td>同样的显存能容纳更长上下文、更多请求</td><td><strong>2024-05-07</strong>：MLA（V2） <a class="cite" href="https://arxiv.org/abs/2405.04434" target="_blank" rel="noopener">[6]</a>，把 KV 压缩成潜在向量。<br><strong>2024-12-27</strong>：FP8 混合精度（V3） <a class="cite" href="https://arxiv.org/abs/2412.19437" target="_blank" rel="noopener">[7]</a>，降低部分训练状态的存储开销。<br><strong>2026-04-26</strong>：CSA/HCA、FP4 专家权重（V4） <a class="cite" href="https://arxiv.org/abs/2606.19348" target="_blank" rel="noopener">[11]</a>，压缩历史条目和权重体积。<br><strong>2026-09-10</strong>*：CSA2、FP4 KV、SWA 状态恢复（V4.1） <a class="cite" href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash" target="_blank" rel="noopener">[15]</a>，跨层共用缓存，并减少长期保存的局部状态。</td></tr><tr><td>少搬数据：减少访存</td><td>权重、缓存和中间结果的读写</td><td>减少读写量，让计算单元少等数据</td><td><strong>2024-05-07</strong>：MLA（V2） <a class="cite" href="https://arxiv.org/abs/2405.04434" target="_blank" rel="noopener">[6]</a>，缩小每次读取的 KV 数据。<br><strong>2025-09-29</strong><em>：DSA（V3.2-Exp） <a class="cite" href="https://github.com/deepseek-ai/DeepSeek-V3.2-Exp/blob/main/DeepSeek_V3_2.pdf" target="_blank" rel="noopener">[9]</a>，减少主注意力读取的历史位置。<br><strong>2026-04-26</strong>：FP4 专家权重（V4） <a class="cite" href="https://arxiv.org/abs/2606.19348" target="_blank" rel="noopener">[11]</a>，减少权重加载量。<br><strong>2026-09-10</strong></em>：Single-Pass／Mega-mHC（V4.1） <a class="cite" href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash" target="_blank" rel="noopener">[15]</a>，融合相邻计算，减少中间结果的重复读写。</td></tr><tr><td>少等通信：优化多卡协作</td><td>专家分发、结果聚合、设备间传输</td><td>减少传输等待，让通信与计算同时进行</td><td><strong>2024-08-28</strong>：无辅助损失负载均衡 <a class="cite" href="https://arxiv.org/abs/2408.15664" target="_blank" rel="noopener">[16]</a>，改善专家负载分布，减少忙闲不均。<br><strong>2024-12-27</strong>：DualPipe（V3） <a class="cite" href="https://arxiv.org/abs/2412.19437" target="_blank" rel="noopener">[7]</a>，在训练中重叠计算与通信。<br><strong>2026-04-26</strong>：细粒度专家并行流水（V4） <a class="cite" href="https://arxiv.org/abs/2606.19348" target="_blank" rel="noopener">[11]</a>，让专家分发、计算和结果聚合交错执行。</td></tr></tbody></table></div>
+
+<p>日期说明：采用论文首次提交日期；带星号的条目采用官方模型发布日期 <a class="cite" href="https://api-docs.deepseek.com/updates/" target="_blank" rel="noopener">[17]</a>，不代表内部研发起点。同一动作可能改善多类开销，表中按主要作用列举。</p>
+
+<p>从表中可以看到，<strong>V4 前后，优化重心逐渐从训练转向推理。</strong> 一个主要动因是 Agent 应用带来了更长的上下文和大幅增加的 token 消耗，让缓存容量、调用成本和生成速度的优化收益更加显著。</p>
+
+<p><strong>V4 之前，重点是用更少的资源训练出更强的模型。</strong> 这也符合R1之前最广为人知的宣传“500多万美元训出SOTA模型”。因此GRPO 省去独立的 Critic 模型，MoE 通过专家分工减少每次计算用到的参数，FP8 与并行训练降低训练开销；MLA 也已开始压缩推理缓存。 <a class="cite" href="https://arxiv.org/abs/2412.19437" target="_blank" rel="noopener">[7，§2、§3、§5.2]</a></p>
+
+<p><strong>V4 及之后，更侧重降低长上下文和多轮推理的开销。</strong> 通过上下文压缩、跨层缓存共享、减少输入计算，以及优化草稿生成与验证，支撑 Agent 持续运行。 <a class="cite" href="https://arxiv.org/abs/2606.19348" target="_blank" rel="noopener">[11，§1–3]</a> <a class="cite" href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash" target="_blank" rel="noopener">[15]</a></p>
+
+<p>当然也还有一些主线是一直在优化的，例如<strong>缓存压缩和低精度始终在持续推进。</strong> 从 MLA 到后续缓存压缩，从 FP16/BF16、FP8 到部分环节使用 FP4，这些积累也支撑了新的推理优化。下面具体看各项设计如何省下开销。</p>
+
+<h3 id="sec-3-2">3.2 参数效率与低精度计算<a class="heading-anchor" href="#sec-3-2" aria-label="Link to section">#</a></h3>
+
+<p><strong>扩大模型容量时，先把“有多少参数”和“每次用多少参数”分开。</strong> MoE 让计算按需发生，Engram 让部分记忆按需读取；低精度再压缩这些参数和状态占用的空间。</p>
+
+<h4 id="sec-3-2-1">3.2.1 Flash 的 MoE 改动与 Engram 记忆扩展<a class="heading-anchor" href="#sec-3-2-1" aria-label="Link to section">#</a></h4>
+
+<p><strong>V4 Flash 降低激活规模，V4.1 Flash 再扩大稀疏容量并加入记忆。</strong> 细粒度专家、共享专家和无辅助损失负载均衡都已有基础，这里直接比较新变化。以下以完整尺寸的 V3/R1 主干为参照，R1 的蒸馏模型不在比较范围内。 <a class="cite" href="https://arxiv.org/abs/2412.19437" target="_blank" rel="noopener">[7，§4.2]</a> <a class="cite" href="https://arxiv.org/abs/2501.12948" target="_blank" rel="noopener">[8]</a></p>
+
+<figure class="article-figure">
+  <img src="assets/08-v4-architecture.png" alt="V4 报告 Figure 2，第 6 页" width="1655" height="1065" loading="lazy" decoding="async">
+  <figcaption>来源：V4 报告 Figure 2，第 6 页 <a class="cite" href="https://arxiv.org/abs/2606.19348" target="_blank" rel="noopener">[11]</a>。展示 MoE 与注意力在主干中的位置；这是 V4 系列架构图，V4.1 的改动见下表。</figcaption>
+</figure>
+
+<div class="table-wrap"><table><thead><tr><th>对比项</th><th>V3/R1 主干</th><th>V4 Flash</th><th>V4.1 Flash</th></tr></thead><tbody><tr><td>层数／隐藏宽度</td><td>61／7168</td><td>43／4096</td><td>40／5120，分为 20 层 encoder + 20 层 decoder</td></tr><tr><td>每层路由专家／共享专家</td><td>256／1</td><td>256／1</td><td>384／1</td></tr><tr><td>单个专家 FFN 中间宽度</td><td>2048</td><td>2048</td><td>2304</td></tr><tr><td>每 token 激活路由专家</td><td>8</td><td>6</td><td>6</td></tr><tr><td>前 3 层 FFN</td><td>Dense</td><td>Hash MoE</td><td>学习路由 MoE（按公开参考实现）</td></tr><tr><td>学习路由的亲和分数</td><td>Sigmoid</td><td>√Softplus</td><td>√Softplus</td></tr><tr><td>每 token 的路由节点限制</td><td>最多 4 个节点</td><td>取消该限制</td><td>公开 Gate 在全部路由专家上取 Top-K；生产节点放置未单独披露</td></tr><tr><td>负载修正偏置</td><td>专家级偏置</td><td>沿用</td><td>图像、文本分别维护偏置</td></tr><tr><td>Engram 记忆</td><td>无</td><td>无</td><td>新增 196B 参数，部署在两个模块</td></tr><tr><td>主干总参数／激活参数</td><td>671B／37B<br>激活比：5.51%</td><td>284B／13B<br>激活比：4.58%</td><td>552B 主干；Prefill 8B、Decode 16B，另有 196B Engram<br>激活比：Prefill 1.45%，Decode 2.9%</td></tr></tbody></table></div>
+
+<p class="table-note">配置依据：V3 §4.2 <a class="cite" href="https://arxiv.org/abs/2412.19437" target="_blank" rel="noopener">[7]</a>、V4 §2.1、§4.2.1 <a class="cite" href="https://arxiv.org/abs/2606.19348" target="_blank" rel="noopener">[11]</a>。V4 Flash 0731 沿用该架构；V4.1 Flash 依据报告 §4.2.1 <a class="cite" href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf" target="_blank" rel="noopener">[12]</a>、发布配置 <a class="cite" href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/config.json" target="_blank" rel="noopener">[18]</a>及Gate/MoE 参考实现 <a class="cite" href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/inference/model.py" target="_blank" rel="noopener">[19]</a>。表中 V4.1 参数按报告的主干、Engram 分项口径列示。</p>
+
+<ul>
+<li>
+<p><strong>MoE 结构逐渐统一，浅层的特殊处理逐步减少。</strong> V3 前几层保留 Dense，V4 Flash 将它们换成 Hash MoE，先把稀疏计算扩展到所有层；到 V4.1 Flash，公开实现中的浅层也使用学习路由。沿着这三代看，模型逐渐从“部分层采用 MoE”走向更统一的专家结构。 <a class="cite" href="https://arxiv.org/abs/2606.19348" target="_blank" rel="noopener">[11，§2.1]</a> <a class="cite" href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/inference/model.py" target="_blank" rel="noopener">[19]</a></p>
+</li>
+<li>
+<p><strong>放宽专家选择限制，用负载均衡和系统优化承接执行成本。</strong> V3 为控制通信，将每个 token 的目标节点限制在最多 4 个；V4 Flash 放开这一上限，并重新设计专家并行，让计算与通信更充分地重叠。V4.1 Flash 又把负载修正细化到图像、文本各自的专家使用情况，避免总负载均衡掩盖某一模态的热点。这里体现出的工作方向是：给路由更多选择空间，再通过更细的均衡与系统调度承担执行成本。节点上限有明确的通信动机；浅层 Dense、Hash 路由的变化，则不宜全部归因于负载均衡。 <a class="cite" href="https://arxiv.org/abs/2412.19437" target="_blank" rel="noopener">[7，§4.2]</a> <a class="cite" href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf" target="_blank" rel="noopener">[12，§2.1.1]</a></p>
+</li>
+<li>
+<p><strong>扩大模型容量，同时控制每次调用的计算量。</strong> V4 Flash 先缩小主干和激活规模，降低每步计算；V4.1 Flash 则在保持每步选中专家数不变的情况下，扩大专家池，并增加 Engram 记忆。重点从缩小一次计算，推进到用有限计算调用更大的容量。专家本身也在变宽，因此这里追求的是容量与计算之间更好的比例，并不意味着每次迭代的单步计算量都下降。</p>
+<p><strong>Engram 将这条思路从“按需算”推进到“按需读”。</strong> MoE 选中专家后仍要执行 FFN，Engram 则根据近期 token 组合查出训练得到的向量，再由当前隐藏状态决定吸收多少信息。地址可以提前确定，读取便能与主干计算重叠，让一部分常见局部模式通过查表提供。V4.1 Flash 增加这块容量时，还移除了收益不足以抵偿实现成本的短卷积。它的取舍与前面的路由优化一致：保留有价值的能力，把反复发生的计算和数据搬运尽量压低。 <a class="cite" href="https://arxiv.org/html/2601.07372v1" target="_blank" rel="noopener">[20，§2]</a> <a class="cite" href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf" target="_blank" rel="noopener">[12，§2.4.2]</a></p>
+<figure class="article-figure">
+  <img src="assets/05-engram-architecture.png" alt="Engram 原论文架构图：N-gram 哈希查表、上下文门控及主干集成。" width="1560" height="950" loading="lazy" decoding="async">
+  <figcaption>图源：Engram 原论文 Figure 1，第 3 页 <a class="cite" href="https://arxiv.org/html/2601.07372v1" target="_blank" rel="noopener">[20]</a>。图中 Conv 为原始设计，V4.1 Flash 已移除该短卷积。</figcaption>
+</figure>
+</li>
+</ul>
+
+<h4 id="sec-3-2-2">3.2.2 FP4 与量化感知训练：精度和成本的取舍<a class="heading-anchor" href="#sec-3-2-2" aria-label="Link to section">#</a></h4>
+
+<p><strong>低精度的新增重点，是从 V3 的 FP8 推进到 Flash 的 FP4 权重与缓存。</strong> V3 已经解决 FP8 混合训练的分组缩放和精度适配；V4 将专家权重及索引器推进到 FP4，V4.1 再扩展到主 KV。下面重点看哪些数据压到了 4 bit、模型如何适应误差，以及存储格式如何影响执行。</p>
+
+<div class="table-wrap"><table><thead><tr><th>对象</th><th>V3/R1 基础</th><th>V4 Flash</th><th>V4.1 Flash</th></tr></thead><tbody><tr><td>训练精度</td><td>V3 建立 FP8 混合训练，敏感环节保留高精度</td><td>延续混合精度，后训练加入 FP4 QAT</td><td>继续混合精度，并将 QAT 扩展到主 KV</td></tr><tr><td>路由专家权重</td><td>以 V3 FP8 路线为基础</td><td>FP4，减少权重存储和加载</td><td>发布配置仍为 FP4；共享专家精度不能据此一并推断</td></tr><tr><td>稀疏索引器 QK</td><td>V3/R1 无 DSA 索引器；V3.2 后引入</td><td>FP4 存储和计算</td><td>沿用 FP4，配合 CSA2 的索引复用</td></tr><tr><td>全局主 KV</td><td>MLA 潜在缓存</td><td>FP8</td><td>E2M1 FP4，每 16 通道一个 E4M3 scale，读出后反量化</td></tr><tr><td>局部 SWA KV</td><td>无该独立分支</td><td>FP8</td><td>保留 FP8</td></tr><tr><td>Engram 表及投影</td><td>无</td><td>无</td><td>FP8，配合主机内存预取</td></tr></tbody></table></div>
+
+<p>V4.1 Flash 的发布配置 <a class="cite" href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/config.json" target="_blank" rel="noopener">[18]</a>确认路由专家仍使用 FP4；报告 §2.4.2、§2.4.4 <a class="cite" href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf" target="_blank" rel="noopener">[12]</a>区分 Engram、主 KV 与局部 SWA 的精度。下面先解释 V4 Flash 的专家 QAT，再看 V4.1 Flash 新增的缓存量化。</p>
+
+<ul>
+<li>
+<p><strong>量化感知训练让模型提前适应部署误差。</strong> 以 V4 专家权重为例，训练时从 FP32 主权重量化到 FP4，再反量化到 FP8 参与前向计算，梯度通过直通估计更新主权重；推理与 rollout 则直接使用量化权重。这样，训练过程能接触量化误差，而优化器仍保留稳定的更新精度。 <a class="cite" href="https://arxiv.org/abs/2412.19437" target="_blank" rel="noopener">[7，§3.3]</a> <a class="cite" href="https://arxiv.org/abs/2606.19348" target="_blank" rel="noopener">[11，§5.2.1]</a></p>
+<pre><code>FP32 主权重 → 量化成 FP4 → 反量化成 FP8 → 前向计算与损失
+     ↑                                         │
+     └──── 优化器更新 ← 直通估计传递梯度 ────────┘</code></pre>
+<p>这里的量化包含离散舍入，不能直接用普通导数穿过去。直通估计为反向传播提供近似梯度，让主权重继续更新；前向则始终看到量化后的误差。这个过程与训练结束后才压缩权重不同，模型可以在训练中调整到更适合低精度的位置。</p>
+</li>
+<li>
+<p><strong>V4.1 把 FP4 扩展到主 KV，重点是长上下文的存储量。</strong> 主缓存采用 E2M1 数值，每 16 个通道共享一个 E4M3 缩放因子；先完成 RoPE，再量化缓存，读取后反量化参与注意力。仅按这组数值和缩放计算，16 个值占 <code>16×4+8=72 bit</code>，平均每值 4.5 bit，说明实际体积还要计算缩放开销。局部 SWA 对误差更敏感，继续保留 FP8。 <a class="cite" href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf" target="_blank" rel="noopener">[12，§2.4.4]</a></p>
+</li>
+<li>
+<p><strong>位宽减半不等于服务速度翻倍。</strong> 缩放信息、反量化、内核支持和当前瓶颈都会影响收益；V4.1 主 KV 的 FP4 设计主要节省存储，SWA KV 则继续使用 FP8。 <a class="cite" href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf" target="_blank" rel="noopener">[12，§2.4.4]</a></p>
+</li>
+</ul>
+
+<h3 id="sec-3-3">3.3 Attention 与 KV Cache 优化<a class="heading-anchor" href="#sec-3-3" aria-label="Link to section">#</a></h3>
+
+<p>模型生成新 token 时，会用 Query（查询）与历史 Key（键）计算相关性，再加权汇总 Value（值）。KV Cache 保存历史 token 的 Key 和 Value，避免每一步重新计算。上下文越长，这份缓存占用的显存、以及每步读取和计算的开销就越大。下面按 MLA → DSA → CSA/HCA → CSA2 的顺序，看这些问题怎样逐步被解决。</p>
+
+<p>下面以“模型已读入一段 4096 token 的资料，现在生成下一个 token”为统一例子。各位置保存的是模型向量，不是文字摘要；我们分别追踪保存什么、读取什么、怎样形成输出。</p>
+
+<figure class="article-figure">
+  <img src="assets/06-attention-evolution.webp" alt="DeepSeek Attention 演进：MLA 缩小每条记录，DSA 减少每次读取，CSA/HCA 合并历史，CSA2 减少跨层重复。" width="1536" height="1024" loading="lazy" decoding="async">
+  <figcaption>Attention 演进示意：每代要解决的问题与主要做法。CSA2 的三层排列用于说明模式，非实际层序；候选池筛选用于 decoder 后续索引层，压缩率为 1 的主 KV 也可跨层共享。</figcaption>
+</figure>
+
+<h4 id="sec-3-3-1">3.3.1 MLA 与 DSA：提高 KV 读取与注意力计算效率<a class="heading-anchor" href="#sec-3-3-1" aria-label="Link to section">#</a></h4>
+
+<p><strong>本节回顾 V2—V3.2 的历史方案；V4 Flash 与 V4.1 Flash 已采用新的注意力架构。</strong> V4 的 CSA/HCA、V4.1 的 CSA2 使用 MQA（Multi-Query Attention，多查询注意力）式的核心计算：多个 Query 头共享同一组 KV，且记录同时承担 Key 和 Value。旧版 MLA 的 KV 上投影与矩阵吸收路径不再沿用</p>
+
+<ul>
+<li>
+<p><strong>MLA：压缩每条 KV，减少生成时的数据搬运。</strong> MLA（Multi-head Latent Attention，多头潜在注意力）从 V2 开始使用，延续到 V3/R1/V3.2。</p>
+<figure class="article-figure">
+  <img src="assets/11-mla.png" alt="V2 报告 Figure 3，第 7 页" width="1655" height="459" loading="lazy" decoding="async">
+  <figcaption>来源：V2 报告 Figure 3，第 7 页 <a class="cite" href="https://arxiv.org/abs/2405.04434" target="_blank" rel="noopener">[6]</a>。阴影标出推理时缓存的表示。</figcaption>
+</figure>
+<p><strong>背景</strong>：生成新 token 时，各注意力头都需要访问历史 KV。记录越宽、历史越长，显存占用和读取量越大，GPU 就可能花更多时间等数据。</p>
+<p><strong>做法</strong>：将各头的内容 K、V 共同表示为较小的潜在向量，位置分量单独保存。计算时利用 <code>qᵀ(W_K c) = (W_Kᵀq)ᵀc</code>，先变换当前 Query，再直接与缓存的压缩向量打分；Value 也先在压缩空间加权汇总，再投影输出。这就是矩阵吸收，避免每步先展开全部历史 KV。 <a class="cite" href="https://arxiv.org/abs/2405.04434" target="_blank" rel="noopener">[6，§2.1]</a></p>
+<p><strong>收益</strong>：减少每个历史位置的 KV 存储与读取量，但仍需处理全部历史位置。</p>
+</li>
+<li>
+<p><strong>DSA：先用轻量索引器筛选，再对 Top-K 做主注意力。</strong> DSA（DeepSeek Sparse Attention）在 V3.2 中引入，接着解决 MLA 尚未减少的历史访问范围。</p>
+<figure class="article-figure">
+  <img src="assets/12-dsa.png" alt="V3.2 报告 Figure 2，第 4 页" width="1655" height="810" loading="lazy" decoding="async">
+  <figcaption>来源：V3.2 报告 Figure 2，第 4 页 <a class="cite" href="https://arxiv.org/abs/2512.02556" target="_blank" rel="noopener">[10]</a>。绿色部分是索引器与 Top-K 选择，主注意力读取选中的 KV。</figcaption>
+</figure>
+<p><strong>背景</strong>：即使每条 KV 已经压小，每次仍对长历史计算完整注意力，成本依然很高。</p>
+<p><strong>做法</strong>：先用独立的索引 Query、Key 粗略打分，得到 Top-K 位置编号；再读取这些位置的主 KV，重新计算注意力权重并汇总输出。索引器负责“选哪里”，主注意力负责“从选中的内容得到什么”。索引器通过对齐主注意力分布训练，不是固定规则筛选。 <a class="cite" href="https://arxiv.org/abs/2512.02556" target="_blank" rel="noopener">[10，§2]</a></p>
+<p><strong>收益</strong>：主注意力只处理选中的位置；全部历史缓存和索引扫描仍然保留。</p>
+</li>
+<li>
+<p><strong>统一算读取与计算收益：同样 4096-token 历史，单层主 KV 的逻辑读取量从 320 MiB → 4.5 MiB → 2.25 MiB。</strong> 固定 V3 的头数和维度，统一采用 BF16（每值 2 字节）：展开的逐头 KV 为 <code>128×(128+64+128)=40960</code> 个数/位置，MLA 为 <code>512+64=576</code> 个数/位置；DSA 在相同表示上只选 2048 个位置。</p>
+<div class="table-wrap"><table><thead><tr><th>计算路径</th><th class="num">本次处理的历史位置</th><th class="num">主 KV 逻辑读取量</th><th>相对上一步</th></tr></thead><tbody><tr><td>展开的逐头 KV 对照</td><td class="num">4096</td><td class="num">4096 × 40960 × 2 = 320 MiB</td><td>起点</td></tr><tr><td>MLA</td><td class="num">4096</td><td class="num">4096 × 576 × 2 = 4.5 MiB</td><td>数据量缩小约 71.1 倍</td></tr><tr><td>MLA + DSA</td><td class="num">2048</td><td class="num">2048 × 576 × 2 = 2.25 MiB</td><td>主 KV 读取及逐位置计算再减半</td></tr></tbody></table></div>
+<p><strong>MLA 主要减少搬运，DSA 进一步减少主注意力参与计算的位置。</strong> 上表是同维度、同精度的逻辑对照；71.1 倍不能当作 FLOPs 加速，DSA 的索引打分与 Top-K 也没有算进主 KV 读取量。实际耗时还取决于 kernel、量化和其他计算，不能直接用这张表推出整模型速度。 <a class="cite" href="https://arxiv.org/abs/2412.19437" target="_blank" rel="noopener">[7，§2.1.1、§4.2]</a></p>
+</li>
+</ul>
+
+<h4 id="sec-3-3-2">3.3.2 CSA/HCA 与 CSA2：提高 KV 存储效率<a class="heading-anchor" href="#sec-3-3-2" aria-label="Link to section">#</a></h4>
+
+<ul>
+<li>
+<p><strong>CSA/HCA：用较细的稀疏读取与较粗的全局读取，组成混合注意力。</strong> CSA（Compressed Sparse Attention，压缩稀疏注意力）和 HCA（Heavily Compressed Attention，重度压缩注意力）共同用于 V4 Flash：前两层仅使用 SWA，后续层交替采用 CSA、HCA，并各自配合局部滑动窗口。</p>
+<figure class="article-figure">
+  <img src="assets/13-csa.png" alt="V4 报告 Figure 3，第 9 页" width="1655" height="810" loading="lazy" decoding="async">
+  <figcaption>来源：V4 报告 Figure 3，第 9 页 <a class="cite" href="https://arxiv.org/abs/2606.19348" target="_blank" rel="noopener">[11]</a>。CSA：压缩、索引选择与局部窗口共同参与。</figcaption>
+</figure>
+<figure class="article-figure">
+  <img src="assets/14-hca.png" alt="V4 报告 Figure 4，第 11 页" width="1655" height="606" loading="lazy" decoding="async">
+  <figcaption>来源：V4 报告 Figure 4，第 11 页 <a class="cite" href="https://arxiv.org/abs/2606.19348" target="_blank" rel="noopener">[11]</a>。HCA：重度压缩后全读；与上图 CSA 在不同层混合使用。</figcaption>
+</figure>
+<p><strong>背景</strong>：DSA 减少了本次读取，却仍要保存大量历史。继续压缩可以降低存储成本，但压得越重，组内细节越难保留。V4 Flash 因而在不同层安排两种压缩粒度，兼顾信息保留与整体开销。</p>
+<p><strong>做法</strong>：CSA 保留较细的历史记录，再从中选择 Top-K；HCA 将历史压得更粗，直接读取全部压缩记录。两者通过层间表示传递共同参与同一次模型计算，形成以下分工：</p>
+<div class="table-wrap"><table><thead><tr><th>混合架构中的路径</th><th>历史如何压缩</th><th>如何读取</th></tr></thead><tbody><tr><td>CSA 层</td><td>学习逐通道聚合权重；覆盖 8 个位置、步长 4，窗口重叠</td><td>从压缩记录中选至多 512 条</td></tr><tr><td>HCA 层</td><td>每 128 个位置聚合一条，组间不重叠</td><td>对全部压缩记录打分并加权汇总</td></tr><tr><td>两类层各自的局部 SWA</td><td>保留最近 128 个位置的 KV</td><td>直接处理近期细节</td></tr></tbody></table></div>
+<p>两类全局路径都让压缩向量同时承担 Key 和 Value 的作用，由各 Query 头形成输出。这里的混合发生在不同层之间；一次请求会依次经过这些层。 <a class="cite" href="https://arxiv.org/abs/2606.19348" target="_blank" rel="noopener">[11，§2.3、§4.2.1]</a></p>
+<p><strong>收益</strong>：通过不同层的压缩粒度分工，减少全局缓存和读取开销；局部窗口保留近期细节。整体收益按混合布局合计。</p>
+</li>
+<li>
+<p><strong>CSA2：用更轻的序列压缩保留历史，再通过跨层共享和分层索引降低开销。</strong> CSA2（第二代压缩稀疏注意力）同时调整了历史压缩方式、缓存共享方式和 indexer 的工作路径。</p>
+<figure class="article-figure">
+  <img src="assets/15-csa2.png" alt="V4.1 报告 Figure 4，第 10 页" width="1655" height="555" loading="lazy" decoding="async">
+  <figcaption>来源：V4.1 报告 Figure 4，第 10 页 <a class="cite" href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf" target="_blank" rel="noopener">[12]</a>。绿色为当前层计算，黄色为复用状态，红色为复用选择。</figcaption>
+</figure>
+<p><strong>压缩比例变小，缓存改为跨层共享。</strong> V4 Flash 的 CSA/HCA 分别按 4:1、128:1 缩短历史；V4.1 Flash 的 encoder CSA2 改为 <strong>2:1</strong>，每两个相邻位置聚合一条全局 KV，decoder 则为 <strong>1:1</strong>，每个位置保留一条。压缩器也去掉了 CSA 的窗口重叠和压缩内部的绝对位置嵌入。以 4096-token 历史为例，实际层序如下：</p>
+<div class="table-wrap"><table><thead><tr><th>位置（从第 1 层计数）</th><th>序列压缩比例</th><th class="num">每份全局 KV 的条目数</th><th>跨层共享方式</th></tr></thead><tbody><tr><td>encoder 第 1–2 层</td><td>仅局部 SWA</td><td class="num">无全局 KV</td><td>各层独立保存局部窗口</td></tr><tr><td>encoder 第 3–20 层</td><td>2:1</td><td class="num">2048</td><td>每 6 层一组，Full + 5 层 Reuse，共 3 份全局 KV</td></tr><tr><td>decoder 第 21–40 层</td><td>1:1</td><td class="num">4096</td><td>20 层共用 1 份全局 KV，每 4 层更新一次选择</td></tr></tbody></table></div>
+<p>decoder 的 1:1 指不合并序列位置，仍会做 KV 投影、量化和稀疏读取；结合 CED，它的全局 KV 来自 encoder 最终表示。这样既保留较细的历史，又通过减少独立缓存份数控制总量。 <a class="cite" href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf" target="_blank" rel="noopener">[12，§2.3、§4.2.1]</a> <a class="cite" href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/config.json" target="_blank" rel="noopener">[18]</a></p>
+<p><strong>三种模式，把“共享内容”和“共享选择”分开。</strong> Full 生成主 KV、索引 K 和 Top-K；Reindex 共用主 KV 与索引 K，用本层的索引 Query 重新选位置；Reuse 连 Top-K 也沿用，不再运行 indexer。decoder 第 21 层为 Full，第 25、29、33、37 层为 Reindex，其余为 Reuse。各层仍计算自己的主 Query、局部 SWA KV 和注意力输出，局部窗口保持 128 个位置。 <a class="cite" href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf" target="_blank" rel="noopener">[12，§2.3.1、§4.2.1]</a></p>
+<p><strong>Indexer 的索引 K，改为从主 KV 投影得到。</strong> V4 CSA 从隐藏状态分别走主 KV 和索引 K 的压缩路径；CSA2 先形成主 KV，再投影出索引 K，共享主 KV 的层也共用对应的索引 K。它既减少独立压缩路径，也避免各层重复生成、保存索引状态。索引 K 用于筛选位置，主 KV 用于实际注意力，两者职责仍然不同。 <a class="cite" href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf" target="_blank" rel="noopener">[12，§2.3]</a></p>
+<figure class="article-figure">
+  <img src="assets/16-hierarchical-index.png" alt="V4.1 报告 Figure 5，第 11 页" width="1655" height="690" loading="lazy" decoding="async">
+  <figcaption>来源：V4.1 报告 Figure 5，第 11 页 <a class="cite" href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf" target="_blank" rel="noopener">[12]</a>。decoder 首个 Full 层建立共享候选池，后续 Reindex 层在池内各自选 Top-512。</figcaption>
+</figure>
+<p><strong>分层索引，让后续 indexer 少扫描历史。</strong> decoder 首个 Full 层先对全部因果可见位置打分，选出自己要读的 Top-512；同时把位置按每 8 个一块分组，以块内最高分作为块分数，选出至多 2048 块，组成至多 <strong>16384 个位置的候选池</strong>。后续 Reindex 层只在这个池内重新打分、各选 Top-512，Reuse 层直接沿用最近的选择。候选池限定搜索范围，Top-512 才决定实际读取哪些全局 KV；这套候选限制也在后训练中适配。 <a class="cite" href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf" target="_blank" rel="noopener">[12，§2.3.2、§4.2.1]</a></p>
+<p>首个 Full 层仍需扫描完整历史，分层索引省下的是后续索引层的扫描量。在本节 4096-token 示例中，候选池可以覆盖全部历史；随着上下文超过候选池上限，这项节省才更明显。</p>
+<p><strong>收益</strong>：较轻的压缩保留更细的历史，跨层共享减少缓存份数，索引复用与候选池减少重复筛选；再配合 FP4，共同降低长上下文的存储与读取开销。</p>
+</li>
+</ul>
+
+<figure class="article-figure">
+  <img src="assets/07-kv-cache-evolution.png" alt="DeepSeek 历代模型每 token 全局 KV 缓存占用：V1 为389120字节，V3.2为48068字节，V4 Flash为3514字节，V4.1 Flash为890字节。" width="870" height="655" loading="lazy" decoding="async">
+  <figcaption>图源：V4.1 Flash 技术报告 Figure 1(b)，第 1 页 <a class="cite" href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf" target="_blank" rel="noopener">[12]</a>。统计每 token 的全局 KV 缓存字节数，不是模型总显存；不包含全部局部状态、权重和临时缓冲。</figcaption>
+</figure>
+
+<ul>
+<li>
+<p><strong>统一算存储收益：同样 4096-token 历史，全局 KV 从约 187.77 MiB → 13.73 MiB → 3.48 MiB。</strong> 用上图报告的每 token 字节数乘以 4096：</p>
+<div class="table-wrap"><table><thead><tr><th>模型</th><th class="num">报告全局 KV（字节/token）</th><th class="num">4096-token 全局 KV</th><th>相对上一行</th></tr></thead><tbody><tr><td>V3.2</td><td class="num">48068</td><td class="num">187.77 MiB</td><td>对照起点</td></tr><tr><td>V4 Flash</td><td class="num">3514</td><td class="num">13.73 MiB</td><td>缩小约 13.7 倍，减少 92.7%</td></tr><tr><td>V4.1 Flash</td><td class="num">890</td><td class="num">3.48 MiB</td><td>再缩小约 3.95 倍，减少 74.7%</td></tr></tbody></table></div>
+<p>这里按报告口径累计模型各层的全局 KV，与 3.3.1 的单层 BF16 教学例子不同。它包含架构、精度及模型规模共同变化，<strong>说明实际版本的全局缓存更省，不能单独归因于 CSA 或共享</strong>；权重、局部缓存和临时缓冲仍需另算。MiB 按 <code>2²⁰</code> 字节换算。</p>
+</li>
+</ul>
+
+<h3 id="sec-3-4">3.4 输出与输入阶段的推理加速<a class="heading-anchor" href="#sec-3-4" aria-label="Link to section">#</a></h3>
+
+<p><strong>输出侧争取一轮多生成，输入侧减少长提示的计算。</strong> Decode 是逐步生成新 token；Prefill 是处理已经给定的输入。下面先沿 MTP、DFlash、DSpark 说明输出加速，再看 CED 如何降低输入开销。V4.1 Flash 将两条路径配合使用。</p>
+
+<figure class="article-figure">
+  <img src="assets/26-inference-evolution.webp" alt="推理加速演进：输出侧从MTP、DFlash到DSpark，输入侧由CED减少长提示计算。" width="1536" height="1024" loading="lazy" decoding="async">
+  <figcaption>推理加速思路示意：MTP、DFlash、DSpark 展示草稿生成与验证的改进；CED 优化输入处理，与 DSpark 配合使用。图中 decoder 仅回放窗口指 Prefill 阶段，新生成 token 仍经过完整主干。</figcaption>
+</figure>
+
+<h4 id="sec-3-4-1">3.4.1 从 MTP 到 DSpark：草稿生成与验证调度<a class="heading-anchor" href="#sec-3-4-1" aria-label="Link to section">#</a></h4>
+
+<p>投机解码先让小模块提出候选，再由目标模型集中验证。候选已经给定，所以目标模型可以一次计算多个位置的条件分布；接受时仍按顺序检查。例如草稿 <code>a、b、c、d</code> 中，前两个通过、第三个被拒绝，就修正第三个位置，并丢弃依赖错误前缀的 <code>d</code>。能一次推进多个 token，就能减少大模型串行运行的轮数。 <a class="cite" href="https://arxiv.org/abs/2607.05147" target="_blank" rel="noopener">[14，§2]</a></p>
+
+<figure class="article-figure">
+  <img src="assets/29-speculative-decoding.png" alt="投机解码流程示意：小型草稿模型 M_q 快速生成候选前缀，大型目标模型 M_p 并行验证并按顺序接受。" width="791" height="721" loading="lazy" decoding="async">
+  <figcaption>投机解码示意：轻量草稿模型负责快速起草多个候选 token，目标模型一次并行验证，减少串行调用轮数。</figcaption>
+</figure>
+
+<p><strong>投机解码要优化的是平均每个有效输出 token 的耗时。</strong> DSpark 论文在 §2.1 的公式（1）中写为： <a class="cite" href="https://arxiv.org/html/2607.05147v1" target="_blank" rel="noopener">[14，§2.1，公式（1）]</a></p>
+
+<div class="math-block" role="img" aria-label="L = (T_draft + T_verify) / tau">
+  <div class="math-eq">
+    <span class="math-var">L</span>
+    <span>=</span>
+    <span class="math-frac">
+      <span class="math-num"><span class="math-var">T</span><sub class="math-sub">draft</sub> + <span class="math-var">T</span><sub class="math-sub">verify</sub></span>
+      <span class="math-den"><span class="math-var">τ</span></span>
+    </span>
+  </div>
+</div>
+
+<p>其中，<code>T_draft</code> 是一轮草稿生成耗时，<code>T_verify</code> 是该轮目标模型的验证耗时，<code>τ</code> 是每轮平均实际产出的 token 数，包含接受的草稿前缀以及目标模型补出的一个 token。草稿长度和接受情况共同决定 <code>τ</code>，接受率的影响已经体现在分母里。</p>
+
+<p>因此，下面几种方案都围绕三个方向展开：<strong>草稿生成更快、每轮有效输出更多、验证开销更低。</strong> 三者需要一起权衡，才能降低最终的平均 token 时延。</p>
+
+<ul>
+<li>
+<p><strong>MTP：利用已有预测模块提供草稿，减少大模型逐步生成的轮数。</strong> MTP（Multi-Token Prediction，多 token 预测）是 V3 已有的训练设计，V4 Flash 继续沿用。</p>
+<figure class="article-figure">
+  <img src="assets/20-mtp.png" alt="V3 报告 Figure 3，第 10 页" width="1655" height="735" loading="lazy" decoding="async">
+  <figcaption>来源：V3 报告 Figure 3，第 10 页 <a class="cite" href="https://arxiv.org/abs/2412.19437" target="_blank" rel="noopener">[7]</a>。作为演进起点；V4.1 骨干预训练不再采用 MTP。</figcaption>
+</figure>
+<p><strong>背景</strong>：只训练“预测下一个 token”，每个位置提供的监督范围有限；推理时，大模型也要逐 token 反复运行。</p>
+<p><strong>做法</strong>：在主模型表示之后接入小型预测模块，结合后续 token 的嵌入，学习预测更远的位置。训练时使用真实后续 token；用于投机解码时使用已生成的候选，再交回目标模型验证。 <a class="cite" href="https://arxiv.org/abs/2412.19437" target="_blank" rel="noopener">[7，§2.2]</a></p>
+<p><strong>收益</strong>：增加训练信号，也提供可复用的草稿模块。但草稿仍有顺序依赖，预测得越远，额外计算和错误累积越需要控制。</p>
+</li>
+<li>
+<p><strong>DFlash：将较重的草稿计算并行化，缩短等待草稿的时间。</strong> DFlash 是这里用于理解 DSpark 的并行草稿方案，不对应一个独立的 DeepSeek 发布代次。</p>
+<figure class="article-figure">
+  <img src="assets/21-dflash.png" alt="DFlash 论文 Figure 2，第 4 页" width="1901" height="765" loading="lazy" decoding="async">
+  <figcaption>来源：DFlash 论文 Figure 2，第 4 页 <a class="cite" href="https://arxiv.org/pdf/2602.06036v1#page=4" target="_blank" rel="noopener">[21]</a>。并行草稿网络使用目标模型特征。</figcaption>
+</figure>
+<p><strong>背景</strong>：大模型虽然少运行了几轮，如果小模型仍逐 token 起草，草稿自身也会形成串行等待。</p>
+<p><strong>做法</strong>：将目标模型的中间特征提供给草稿网络，一次前向同时预测多个候选位置。各位置主要依赖已知上下文，减少反复运行草稿网络的次数。 <a class="cite" href="https://arxiv.org/pdf/2602.06036v1#page=4" target="_blank" rel="noopener">[21]</a></p>
+<p><strong>收益</strong>：草稿生成更容易并行，但候选之间缺少已采样前缀的约束。例如上下文允许“红色汽车”或“蓝色自行车”，各位置独立预测可能混出低概率组合；前面一个位置被拒绝，后缀也会随之作废。</p>
+</li>
+<li>
+<p><strong>DSpark：把并行草稿、顺序修正和验证调度作为一套方案。</strong> 它在 V4 Flash 的服务中使用，并成为 V4.1 Flash 专门训练的草稿模块。</p>
+<figure class="article-figure">
+  <img src="assets/22-dspark.png" alt="DSpark 论文 Figure 1，第 5 页" width="1655" height="975" loading="lazy" decoding="async">
+  <figcaption>来源：DSpark 论文 Figure 1，第 5 页 <a class="cite" href="https://arxiv.org/abs/2607.05147" target="_blank" rel="noopener">[14]</a>。展示并行草稿、顺序修正、置信度调度和目标模型验证。</figcaption>
+</figure>
+<p><strong>背景</strong>：并行草稿可能衔接不佳，而完整验证一个很长的草稿，又会把算力花在很难被接受的尾部。</p>
+<p><strong>做法</strong>：较重的网络先并行生成基础预测，轻量的 Markov head 再根据前一个已采样 token 修正当前位置。这一步通过查出低维向量、投影成词表偏置实现，保留顺序依赖而不反复运行整个草稿网络。随后，置信度头估计各位置在前缀通过条件下的接受概率，调度器结合当前负载和引擎吞吐曲线，决定保留多长的前缀去验证。 <a class="cite" href="https://arxiv.org/abs/2607.05147" target="_blank" rel="noopener">[14，§3]</a></p>
+<p><strong>收益</strong>：一方面提高草稿的有效推进长度，另一方面少验证低收益后缀。三个模块需要共同评估：接受率更高可能只是因为删掉了更多候选，是否更快还要看每轮真正推进多少、耗时多久。</p>
+<p>V4.1 Flash 使用 3 个草稿 Transformer 块，一次产生 5 个位置的基础预测。它取消骨干预训练中的 MTP，随后冻结骨干训练 DSpark，在后训练中继续适配；草稿目标的梯度不传回骨干。这让草稿模块跟随主模型更新，也可用于强化学习和蒸馏时的采样生成。 <a class="cite" href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf" target="_blank" rel="noopener">[12，§2.4.3]</a></p>
+</li>
+<li>
+<p><strong>并排看三种方案，区分重计算、Token 依赖与验证调度的改动。</strong> 沿着同一组候选 token，查看哪些计算串行执行、哪些并行完成，以及 DSpark 如何修正和裁剪草稿。</p>
+</li>
+</ul>
+
+<div class="embed-card">
+  <div class="embed-bar">
+    <span class="embed-tag">Interactive</span>
+    <span class="embed-title">MTP-1 · DFlash · DSpark 投机解码对比演示</span>
+    <div class="embed-actions">
+      
+      <a class="embed-open" href="embeds/speculative-drafters-comparison.html" target="_blank" rel="noopener">新窗口打开 ↗</a>
+    </div>
+  </div>
+  <iframe class="embed-frame" src="embeds/speculative-drafters-comparison.html?embed=1" title="MTP-1 · DFlash · DSpark 投机解码对比演示" data-embed-id="speculative-drafters" data-height-mode="auto" data-default-height="1400px" style="height:1400px" loading="lazy"></iframe>
+  <div class="embed-hint">提示：可在演示中切换或悬停查看各步的并行起草、顺序修正与置信度裁剪过程。</div>
+</div>
+
+<h4 id="sec-3-4-2">3.4.2 CED：减少输入阶段的计算<a class="heading-anchor" href="#sec-3-4-2" aria-label="Link to section">#</a></h4>
+
+<ul>
+<li>
+<p><strong>CED：让 encoder 提供全局 KV，减少长输入经过 decoder 的计算。</strong> CED（Causal Encoder-Decoder，因果编码器—解码器）是 V4.1 Flash 的输入加速结构。</p>
+<figure class="article-figure">
+  <img src="assets/19-ced.png" alt="V4.1 报告 Figure 3，第 7 页" width="1655" height="852" loading="lazy" decoding="async">
+  <figcaption>来源：V4.1 报告 Figure 3，第 7 页 <a class="cite" href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf" target="_blank" rel="noopener">[12]</a>。左侧 causal encoder、右侧 decoder，展示 CED 与 CSA2、Engram 的组合。</figcaption>
+</figure>
+<p><strong>背景</strong>：V4 Flash 仍需要让新输入经过完整主干，才能得到各层 KV。Agent 每轮追加资料和工具结果，缓存未命中的部分必须重新处理；输出已经加快后，这笔 Prefill 开销更加突出。</p>
+<p><strong>做法</strong>：V4.1 将 40 层分成 20 层 causal encoder 和 20 层 decoder。需要生成新全局 KV 的 decoder 层直接对 encoder 最终表示投影，后续共享层沿用对应缓存。长输入因而主要经过 encoder，就能准备好后续生成需要的全局信息。这里的 encoder 仍只看当前位置及之前的信息。 <a class="cite" href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf" target="_blank" rel="noopener">[12，§2.2]</a></p>
+<p><strong>收益</strong>：省去长输入在 decoder 中的大量计算。CED 改变全局 KV 的生成来源，CSA2 减少重复保存份数，两者共同作用；新输出 token 仍会经过完整的 40 层。</p>
+</li>
+<li>
+<p><strong>局部窗口回放是 CED 的配套步骤，用少量重算补齐 decoder 状态。</strong> 全局 KV 可以来自 encoder，但各 decoder 层的局部 SWA KV 仍依赖自己的隐藏状态。</p>
+<p><strong>做法</strong>：Prefill 额外让提示词末尾的短窗口经过 decoder，近似恢复局部状态，再开始生成。后训练也会适配这种有界回放路径。 <a class="cite" href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf" target="_blank" rel="noopener">[12，§3.2.2]</a></p>
+<p><strong>收益</strong>：用固定长度的窗口计算，替代大部分完整输入的 decoder 计算；输入越短，回放在总耗时中的占比越高。</p>
+</li>
+<li>
+<p><strong>统一算输入收益：长输入的主干处理量接近减半，输出计算保持完整。</strong> 沿用 4096-token 输入、128-token 窗口，以同为 40 层但不采用 CED 的模型作示意基线。一个 token 经过一层记为一个 token-layer：</p>
+<div class="table-wrap"><table><thead><tr><th>路径</th><th class="num">主干处理量</th></tr></thead><tbody><tr><td>40 层完整处理输入</td><td class="num">40 × 4096 = 163840 token-layer</td></tr><tr><td>CED：encoder 处理全部输入，decoder 回放末尾窗口</td><td class="num">20 × 4096 + 20 × 128 = 84480 token-layer</td></tr><tr><td>相对减少</td><td class="num">48.4%，处理量缩小约 1.94 倍</td></tr></tbody></table></div>
+<p>这是隔离 CED 路径的计数示例，未计额外投影与不同层的计算差异，也不是直接与 43 层 V4 Flash 比速度。报告给出的 Prefill/Decode 激活规模约为 8B/16B，与输入、输出承担不同计算深度的设计一致；实际耗时还受缓存命中和硬件执行影响。 <a class="cite" href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash" target="_blank" rel="noopener">[15]</a></p>
+</li>
+</ul>
+
+<p>讲完两条路径，再看各代怎样组合它们：</p>
+
+<div class="table-wrap"><table><thead><tr><th>阶段</th><th>V3/R1 基础</th><th>V4 Flash</th><th>V4.1 Flash</th></tr></thead><tbody><tr><td>输出 Decode</td><td>V3 引入 MTP，可辅助投机解码</td><td>沿用 MTP 训练，服务使用 DSpark</td><td>专门训练 DSpark，与主干后训练持续适配</td></tr><tr><td>输入 Prefill</td><td>新输入经过完整主干</td><td>仍经过完整主干，CSA/HCA 降低注意力开销</td><td>CED 主要计算 encoder，decoder 补局部窗口</td></tr></tbody></table></div>
+
+<p class="table-note">对照的是训练模块、服务模块与主干路径的组合；依据V3 §2.2 <a class="cite" href="https://arxiv.org/abs/2412.19437" target="_blank" rel="noopener">[7]</a>、V4 §2.1 <a class="cite" href="https://arxiv.org/abs/2606.19348" target="_blank" rel="noopener">[11]</a>及V4.1 §2.2–2.4.3 <a class="cite" href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf" target="_blank" rel="noopener">[12]</a>。</p>
+
+<p><strong>交互对照：把 V4.1 Flash、V4 Flash 与普通 Transformer 的缓存放在一起看。</strong> 下方演示先展示全部 KV 分配，再通过“播放”或“下一层”逐层点亮读取与写入位置。可以重点观察 V4.1 的 encoder 与 decoder 如何使用共享的全局缓存，以及每层独立保留的 SWA 缓存。</p>
+
+<p><em>演示采用 4096-token 历史上下文、统一 40 层的教学口径；V4 Flash 实际为 43 层。动画展示 Decode 时的缓存访问，可配合前文理解 CED 与 CSA2 的分工；Prefill 的计算裁剪与局部窗口回放见上文。图中存储与读写量为示意估算。</em></p>
+
+<div class="embed-card">
+  <div class="embed-bar">
+    <span class="embed-tag">Interactive</span>
+    <span class="embed-title">V4.1 Flash / V4 Flash / 普通 Transformer KV Cache 对比演示</span>
+    <div class="embed-actions">
+      
+      <a class="embed-open" href="embeds/kv-cache-comparison.html" target="_blank" rel="noopener">新窗口打开 ↗</a>
+    </div>
+  </div>
+  <iframe class="embed-frame" src="embeds/kv-cache-comparison.html?embed=1" title="V4.1 Flash / V4 Flash / 普通 Transformer KV Cache 对比演示" data-embed-id="kv-cache" data-height-mode="auto" data-default-height="1480px" style="height:1480px" loading="lazy"></iframe>
+  <div class="embed-hint">提示：点击演示中的“播放”或“下一层”逐层查看共享全局 KV 与局部 SWA 缓存读写。</div>
+</div>
+
+<h3 id="sec-3-5">3.5 算法与系统的协同落地<a class="heading-anchor" href="#sec-3-5" aria-label="Link to section">#</a></h3>
+
+<p><strong>算法省下的运算和存储，还需要系统优化把它转化成实际速度。</strong> 这里简要看三个方向：</p>
+
+<ul>
+<li>
+<p><strong>单卡减少数据搬运。</strong> V4 Flash 的 mHC 通过多条残差流增强层间信息传递；V4.1 的 Single-Pass mHC 与 Mega-mHC 进一步调整计算依赖、融合相邻运算，减少中间状态的重复读写。 <a class="cite" href="https://arxiv.org/abs/2512.24880" target="_blank" rel="noopener">[25]</a> <a class="cite" href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf" target="_blank" rel="noopener">[12，§2.4.1]</a></p>
+</li>
+<li>
+<p><strong>多卡减少通信等待。</strong> 专家并行把 token 分发到不同设备，计算后再汇总。V4 将分发、计算与聚合重叠执行，配合负载均衡，减少设备空等。 <a class="cite" href="https://arxiv.org/abs/2606.19348" target="_blank" rel="noopener">[11，§3.1]</a> <a class="cite" href="https://arxiv.org/abs/2408.15664" target="_blank" rel="noopener">[16]</a></p>
+</li>
+<li>
+<p><strong>新架构配套新的调度。</strong> V4.1 为跨层共享 KV 和索引增加状态管理，并优化图像处理与传输，让缓存复用和多模态能力能在分布式系统中高效运行。 <a class="cite" href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf" target="_blank" rel="noopener">[12，§3.1.1–3.1.2]</a></p>
+</li>
+</ul>
+
+<h2 id="sec-4">4. 总结<a class="heading-anchor" href="#sec-4" aria-label="Link to section">#</a></h2>
+
+<h3 id="sec-4-1">4.1 全文回顾<a class="heading-anchor" href="#sec-4-1" aria-label="Link to section">#</a></h3>
+
+<p><strong>大模型时代，想清楚不做什么，比做什么更重要。</strong> 无论是去年围绕 OpenAI 和 Anthropic 反复被提起的战略聚焦，还是今年 DeepSeek Flash 系列的成功，都在说明：明确放弃哪些机会，才能把有限的资源集中到最值得投入的方向上。</p>
+
+<p><strong>超低价格，靠的是一系列方向一致的技术改进。</strong> 稀疏计算、低精度、缓存压缩和生成调度共同压低服务成本，V4.1 再通过缓存共享和输入加速继续降本。这些工作让战略选择有了执行上的支撑。 <a class="cite" href="https://arxiv.org/abs/2606.19348" target="_blank" rel="noopener">[11]</a> <a class="cite" href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf" target="_blank" rel="noopener">[12]</a> <a class="cite" href="https://arxiv.org/abs/2607.05147" target="_blank" rel="noopener">[14]</a></p>
+
+<p><strong>低价也可以有高毛利，关键是成本能降到多低。</strong> 据公开报道，DeepSeek API 业务毛利率达到 <strong>82.9%</strong>；Anthropic 报道中的毛利率也超过 <strong>80%</strong>。两者披露的数值都处于八成以上的高毛利区间，DeepSeek 的 API 毛利水平也被行业研究评价为国内领先。效率优势让它有空间把价格降下来，同时保留可观的毛利。 <a class="cite" href="https://finance.sina.com.cn/roll/2026-08-31/doc-iniqetnr7852345.shtml" target="_blank" rel="noopener">[28]</a> <a class="cite" href="https://wsau.com/2026/09/13/anthropic-tells-investors-it-will-be-profitable-for-second-straight-quarter-ft-reports/" target="_blank" rel="noopener">[29]</a> <a class="cite" href="https://www.ifenxi.com/research/content/6931" target="_blank" rel="noopener">[30]</a></p>
+
+<p><strong>性价比竞争，争的是未来的默认选择。</strong> 当足够强的模型变得足够便宜，更多应用才有机会从演示走向规模化使用。0731 把这条战线推到了台前，后续的 Flash 模型则继续争夺这个位置。谁能持续降低使用门槛，谁就更有机会成为开发者和应用的默认选择。</p>
+
+<h3 id="sec-4-2">4.2 技术执行中的启发<a class="heading-anchor" href="#sec-4-2" aria-label="Link to section">#</a></h3>
+
+<p><strong>真正的降本空间，常藏在习以为常的设计前提里。</strong> MoE 把模型容量与每次激活分开，CSA2 打破各层独立保存全局缓存的惯例，CED 则让输入和输出采用不同的计算路径。它们启发我们：把流程做快之前，先想清楚其中哪些工作还需要做、哪些可以共用。</p>
+
+<p><strong>终局思维，后续环节的问题，前置到模型设计和训练中解决。</strong> 推理中的访存瓶颈，反过来推动 架构设计 调整模型的计算依赖；部署要用 FP4，就把量化误差前置到 QAT 中适配，并配套设计权重与缓存的低精度存储；DSpark 则把草稿质量与接受率作为专门训练的目标，V4.1 在主干预训练后另设阶段，冻结主干来训练草稿模块。推理端的效率要求，由此一路倒推到架构、训练流程和数据表示的设计中。 <a class="cite" href="https://arxiv.org/abs/2606.19348" target="_blank" rel="noopener">[11，§5.2.1]</a> <a class="cite" href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf" target="_blank" rel="noopener">[12，§2.4.1、§2.4.3–2.4.4]</a> <a class="cite" href="https://arxiv.org/html/2607.05147v1" target="_blank" rel="noopener">[14，§3.3]</a></p>
+
+<h2 id="references">参考文献<a class="heading-anchor" href="#references" aria-label="Link to section">#</a></h2>
+
+<ol class="references-list">
+<li id="ref-1"><a class="ref-num" href="https://artificialanalysis.ai/articles/deepseek-v4-flash-0731-scores-50-on-the-artificial-analysis-intelligence-index-10-points-above-previous-deepseek-v4-flash" target="_blank" rel="noopener">[1]</a><div><a href="https://artificialanalysis.ai/articles/deepseek-v4-flash-0731-scores-50-on-the-artificial-analysis-intelligence-index-10-points-above-previous-deepseek-v4-flash" target="_blank" rel="noopener">Artificial Analysis：V4 Flash 0731 同期能力与任务成本评测</a>。</div></li>
+<li id="ref-2"><a class="ref-num" href="https://openai.com/index/advancing-the-price-performance-frontier-with-gpt-5-6/" target="_blank" rel="noopener">[2]</a><div><a href="https://openai.com/index/advancing-the-price-performance-frontier-with-gpt-5-6/" target="_blank" rel="noopener">OpenAI：GPT-5.6 Luna 价格调整公告</a>。</div></li>
+<li id="ref-3"><a class="ref-num" href="https://artificialanalysis.ai/articles/artificial-analysis-intelligence-index-v4-3" target="_blank" rel="noopener">[3]</a><div><a href="https://artificialanalysis.ai/articles/artificial-analysis-intelligence-index-v4-3" target="_blank" rel="noopener">Artificial Analysis：Intelligence Index v4.3 更新说明</a>。</div></li>
+<li id="ref-4"><a class="ref-num" href="https://arxiv.org/abs/2401.02954" target="_blank" rel="noopener">[4]</a><div><a href="https://arxiv.org/abs/2401.02954" target="_blank" rel="noopener">DeepSeek LLM: Scaling Open-Source Language Models with Longtermism</a>。</div></li>
+<li id="ref-5"><a class="ref-num" href="https://arxiv.org/abs/2401.06066" target="_blank" rel="noopener">[5]</a><div><a href="https://arxiv.org/abs/2401.06066" target="_blank" rel="noopener">DeepSeekMoE: Towards Ultimate Expert Specialization in Mixture-of-Experts Language Models</a>。</div></li>
+<li id="ref-6"><a class="ref-num" href="https://arxiv.org/abs/2405.04434" target="_blank" rel="noopener">[6]</a><div><a href="https://arxiv.org/abs/2405.04434" target="_blank" rel="noopener">DeepSeek-V2: A Strong, Economical, and Efficient Mixture-of-Experts Language Model</a>；<a href="https://arxiv.org/pdf/2405.04434v5#page=7" target="_blank" rel="noopener">V2 报告 Figure 3，第 7 页</a>；<a href="https://arxiv.org/html/2405.04434v5" target="_blank" rel="noopener">V2 §2.1</a>。</div></li>
+<li id="ref-7"><a class="ref-num" href="https://arxiv.org/abs/2412.19437" target="_blank" rel="noopener">[7]</a><div><a href="https://arxiv.org/abs/2412.19437" target="_blank" rel="noopener">DeepSeek-V3 Technical Report</a>；<a href="https://arxiv.org/html/2412.19437v2" target="_blank" rel="noopener">V3 报告 §2、§3、§5.2</a>；<a href="https://arxiv.org/html/2412.19437v2#S4.SS2" target="_blank" rel="noopener">V3 §4.2</a>；<a href="https://arxiv.org/pdf/2412.19437v2#page=10" target="_blank" rel="noopener">V3 报告 Figure 3，第 10 页</a>；<a href="https://arxiv.org/html/2412.19437v2#S2.SS2" target="_blank" rel="noopener">V3 §2.2</a>。</div></li>
+<li id="ref-8"><a class="ref-num" href="https://arxiv.org/abs/2501.12948" target="_blank" rel="noopener">[8]</a><div><a href="https://arxiv.org/abs/2501.12948" target="_blank" rel="noopener">DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning</a>；<a href="https://arxiv.org/html/2501.12948v1" target="_blank" rel="noopener">R1 报告</a>。</div></li>
+<li id="ref-9"><a class="ref-num" href="https://github.com/deepseek-ai/DeepSeek-V3.2-Exp/blob/main/DeepSeek_V3_2.pdf" target="_blank" rel="noopener">[9]</a><div><a href="https://github.com/deepseek-ai/DeepSeek-V3.2-Exp/blob/main/DeepSeek_V3_2.pdf" target="_blank" rel="noopener">DeepSeek-V3.2-Exp：报告与官方仓库</a>；<a href="https://github.com/deepseek-ai/DeepSeek-V3.2-Exp" target="_blank" rel="noopener">DSA（V3.2-Exp）</a>。</div></li>
+<li id="ref-10"><a class="ref-num" href="https://arxiv.org/abs/2512.02556" target="_blank" rel="noopener">[10]</a><div><a href="https://arxiv.org/abs/2512.02556" target="_blank" rel="noopener">DeepSeek-V3.2: Pushing the Frontier of Open Large Language Models</a>；<a href="https://arxiv.org/pdf/2512.02556v1#page=4" target="_blank" rel="noopener">V3.2 报告 Figure 2，第 4 页</a>；<a href="https://arxiv.org/html/2512.02556v1" target="_blank" rel="noopener">V3.2 §2</a>。</div></li>
+<li id="ref-11"><a class="ref-num" href="https://arxiv.org/abs/2606.19348" target="_blank" rel="noopener">[11]</a><div><a href="https://arxiv.org/abs/2606.19348" target="_blank" rel="noopener">DeepSeek-V4: Towards Highly Efficient Million-Token Context Intelligence</a>；<a href="https://arxiv.org/html/2606.19348v1" target="_blank" rel="noopener">V4 报告 §1–3</a>；<a href="https://arxiv.org/pdf/2606.19348v1#page=6" target="_blank" rel="noopener">V4 报告 Figure 2，第 6 页</a>；<a href="https://arxiv.org/html/2606.19348v1#S2.SS1" target="_blank" rel="noopener">V4 §2.1</a>；<a href="https://arxiv.org/html/2606.19348v1#S5.SS2.SSS1" target="_blank" rel="noopener">V4 报告 §5.2.1</a>；<a href="https://arxiv.org/pdf/2606.19348v1#page=9" target="_blank" rel="noopener">V4 报告 Figure 3，第 9 页</a>；<a href="https://arxiv.org/pdf/2606.19348v1#page=11" target="_blank" rel="noopener">V4 报告 Figure 4，第 11 页</a>；<a href="https://arxiv.org/pdf/2606.19348v1#page=15" target="_blank" rel="noopener">V4 报告 Figure 5，第 15 页</a>。</div></li>
+<li id="ref-12"><a class="ref-num" href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf" target="_blank" rel="noopener">[12]</a><div><a href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf" target="_blank" rel="noopener">DeepSeek-V4.1-Flash: Pushing the Limits of KV Cache Compression</a>；<a href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf#page=10" target="_blank" rel="noopener">V4.1 报告 Figure 4，第 10 页</a>；<a href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf#page=11" target="_blank" rel="noopener">V4.1 报告 Figure 5，第 11 页</a>；<a href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf#page=7" target="_blank" rel="noopener">V4.1 报告 Figure 3，第 7 页</a>。</div></li>
+<li id="ref-13"><a class="ref-num" href="https://arxiv.org/abs/2402.03300" target="_blank" rel="noopener">[13]</a><div><a href="https://arxiv.org/abs/2402.03300" target="_blank" rel="noopener">DeepSeekMath（GRPO）</a>。</div></li>
+<li id="ref-14"><a class="ref-num" href="https://arxiv.org/abs/2607.05147" target="_blank" rel="noopener">[14]</a><div><a href="https://arxiv.org/abs/2607.05147" target="_blank" rel="noopener">DSpark 论文</a>；<a href="https://arxiv.org/html/2607.05147v1" target="_blank" rel="noopener">DSpark §2</a>；<a href="https://arxiv.org/pdf/2607.05147v1#page=5" target="_blank" rel="noopener">DSpark 论文 Figure 1，第 5 页</a>。</div></li>
+<li id="ref-15"><a class="ref-num" href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash" target="_blank" rel="noopener">[15]</a><div><a href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash" target="_blank" rel="noopener">DeepSeek-V4.1-Flash 官方模型说明</a>。</div></li>
+<li id="ref-16"><a class="ref-num" href="https://arxiv.org/abs/2408.15664" target="_blank" rel="noopener">[16]</a><div><a href="https://arxiv.org/abs/2408.15664" target="_blank" rel="noopener">无辅助损失负载均衡论文</a>。</div></li>
+<li id="ref-17"><a class="ref-num" href="https://api-docs.deepseek.com/updates/" target="_blank" rel="noopener">[17]</a><div><a href="https://api-docs.deepseek.com/updates/" target="_blank" rel="noopener">DeepSeek 官方模型更新记录</a>。</div></li>
+<li id="ref-18"><a class="ref-num" href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/config.json" target="_blank" rel="noopener">[18]</a><div><a href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/config.json" target="_blank" rel="noopener">DeepSeek-V4.1-Flash 发布配置（config.json）</a>。</div></li>
+<li id="ref-19"><a class="ref-num" href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/inference/model.py" target="_blank" rel="noopener">[19]</a><div><a href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/inference/model.py" target="_blank" rel="noopener">DeepSeek-V4.1-Flash 官方参考实现（inference/model.py）</a>。</div></li>
+<li id="ref-20"><a class="ref-num" href="https://arxiv.org/html/2601.07372v1" target="_blank" rel="noopener">[20]</a><div><a href="https://arxiv.org/html/2601.07372v1" target="_blank" rel="noopener">Engram 原论文</a>；<a href="https://arxiv.org/pdf/2601.07372v1#page=3" target="_blank" rel="noopener">Engram 原论文 Figure 1，第 3 页</a>；<a href="https://arxiv.org/abs/2601.07372" target="_blank" rel="noopener">Engram 原论文</a>。</div></li>
+<li id="ref-21"><a class="ref-num" href="https://arxiv.org/pdf/2602.06036v1#page=4" target="_blank" rel="noopener">[21]</a><div><a href="https://arxiv.org/pdf/2602.06036v1#page=4" target="_blank" rel="noopener">DFlash 论文</a>；<a href="https://arxiv.org/html/2602.06036v1" target="_blank" rel="noopener">DFlash 论文</a>；<a href="https://arxiv.org/abs/2602.06036" target="_blank" rel="noopener">DFlash</a>。</div></li>
+<li id="ref-22"><a class="ref-num" href="https://github.com/ForceInjection/AI-fundamentals/blob/main/09_inference_system/vllm/module_analysis/deepseek_attention_evolution_mla_to_csa_hca.md" target="_blank" rel="noopener">[22]</a><div><a href="https://github.com/ForceInjection/AI-fundamentals/blob/main/09_inference_system/vllm/module_analysis/deepseek_attention_evolution_mla_to_csa_hca.md" target="_blank" rel="noopener">ForceInjection：DeepSeek Attention 演进解读</a>。参考其讲解方式；机制与配置以原论文和官方实现为准。</div></li>
+<li id="ref-23"><a class="ref-num" href="http://bilibili.com/video/BV1xuK5eREJi/" target="_blank" rel="noopener">[23]</a><div><a href="http://bilibili.com/video/BV1xuK5eREJi/" target="_blank" rel="noopener">DeepSeek-R1之前论文简介视频</a>。</div></li>
+<li id="ref-24"><a class="ref-num" href="https://www.bilibili.com/video/BV18Qg96YE1W/?spm_id_from=333.337.search-card.all.click" target="_blank" rel="noopener">[24]</a><div><a href="https://www.bilibili.com/video/BV18Qg96YE1W/?spm_id_from=333.337.search-card.all.click" target="_blank" rel="noopener">游凯超：模型算法Co-Design、DeepSeek的Infra</a>。</div></li>
+<li id="ref-25"><a class="ref-num" href="https://arxiv.org/abs/2512.24880" target="_blank" rel="noopener">[25]</a><div><a href="https://arxiv.org/abs/2512.24880" target="_blank" rel="noopener">mHC 原论文</a>；<a href="https://arxiv.org/html/2512.24880v1" target="_blank" rel="noopener">mHC §3–4</a>；<a href="https://arxiv.org/html/2512.24880v1#S3" target="_blank" rel="noopener">mHC §3</a>；<a href="https://arxiv.org/pdf/2512.24880v1#page=1" target="_blank" rel="noopener">mHC 论文 Figure 1，第 1 页</a>。</div></li>
+<li id="ref-26"><a class="ref-num" href="https://github.com/deepseek-ai/DeepGEMM" target="_blank" rel="noopener">[26]</a><div><a href="https://github.com/deepseek-ai/DeepGEMM" target="_blank" rel="noopener">DeepGEMM 官方仓库</a>。</div></li>
+<li id="ref-27"><a class="ref-num" href="https://github.com/deepseek-ai/DeepEP" target="_blank" rel="noopener">[27]</a><div><a href="https://github.com/deepseek-ai/DeepEP" target="_blank" rel="noopener">DeepEP 官方仓库</a>。</div></li>
+<li id="ref-28"><a class="ref-num" href="https://finance.sina.com.cn/roll/2026-08-31/doc-iniqetnr7852345.shtml" target="_blank" rel="noopener">[28]</a><div><a href="https://finance.sina.com.cn/roll/2026-08-31/doc-iniqetnr7852345.shtml" target="_blank" rel="noopener">InfoQ：DeepSeek 凭什么值 5000 亿？外媒曝其 API 毛利率高达 82.9%</a>。2026-08-31，援引 The Information 对 DeepSeek 2026 年前七个月经营数据的报道。</div></li>
+<li id="ref-29"><a class="ref-num" href="https://wsau.com/2026/09/13/anthropic-tells-investors-it-will-be-profitable-for-second-straight-quarter-ft-reports/" target="_blank" rel="noopener">[29]</a><div><a href="https://wsau.com/2026/09/13/anthropic-tells-investors-it-will-be-profitable-for-second-straight-quarter-ft-reports/" target="_blank" rel="noopener">Reuters：Anthropic tells investors it will be profitable for second straight quarter, FT reports</a>。2026-09-13，转述 Financial Times；超过 80% 的毛利率未扣渠道分成和模型训练成本。</div></li>
+<li id="ref-30"><a class="ref-num" href="https://www.ifenxi.com/research/content/6931" target="_blank" rel="noopener">[30]</a><div><a href="https://www.ifenxi.com/research/content/6931" target="_blank" rel="noopener">爱分析：2026 中国 AI 厂商 Token 收入榜单</a>。2026-09-09，§2.4 讨论 DeepSeek 的 API 毛利与国内竞争位置；属于行业研究评价。</div></li>
+</ol>
+
+          <nav class="article-footer-nav" aria-label="Article navigation">
+            <a href="../">← 返回 Blog 全部文章</a>
+            <a href="https://github.com/johnning2333/deepseek-sharing" target="_blank" rel="noopener">在 GitHub 查看本文原稿与版本记录 ↗</a>
+            <a href="../../">回到个人主页</a>
+          </nav>
+        </article>
+
+        <aside class="toc-rail" aria-label="Table of contents">
+          <p class="toc-title">On this page</p>
+          <ul class="toc-list">
+            <li><a class="toc-h2" href="#sec-1">1. DeepSeek 的战略选择与竞争格局</a></li>
+<li><a class="toc-h3" href="#sec-1-1">1.1 Flash 模型带来的性价比竞争</a></li>
+<li><a class="toc-h3" href="#sec-1-2">1.2 DeepSeek 与主流厂商的战略选择</a></li>
+<li><a class="toc-h2" href="#sec-2">2. 效率优先的战略动因与竞争优势</a></li>
+<li><a class="toc-h3" href="#sec-2-1">2.1 梁老板视角：资源、商业竞争与人才组织</a></li>
+<li><a class="toc-h3" href="#sec-2-2">2.2 产品体验视角：让足够好的能力大规模可用</a></li>
+<li><a class="toc-h3" href="#sec-2-3">2.3 R&amp;D 视角：为下一代模型扩大探索空间</a></li>
+<li><a class="toc-h2" href="#sec-3">3. 从效率战略到技术执行</a></li>
+<li><a class="toc-h3" href="#sec-3-1">3.1 效率优化的方向与重点变化</a></li>
+<li><a class="toc-h3" href="#sec-3-2">3.2 参数效率与低精度计算</a></li>
+<li><a class="toc-h4" href="#sec-3-2-1">3.2.1 Flash 的 MoE 改动与 Engram 记忆扩展</a></li>
+<li><a class="toc-h4" href="#sec-3-2-2">3.2.2 FP4 与量化感知训练：精度和成本的取舍</a></li>
+<li><a class="toc-h3" href="#sec-3-3">3.3 Attention 与 KV Cache 优化</a></li>
+<li><a class="toc-h4" href="#sec-3-3-1">3.3.1 MLA 与 DSA：提高 KV 读取与注意力计算效率</a></li>
+<li><a class="toc-h4" href="#sec-3-3-2">3.3.2 CSA/HCA 与 CSA2：提高 KV 存储效率</a></li>
+<li><a class="toc-h3" href="#sec-3-4">3.4 输出与输入阶段的推理加速</a></li>
+<li><a class="toc-h4" href="#sec-3-4-1">3.4.1 从 MTP 到 DSpark：草稿生成与验证调度</a></li>
+<li><a class="toc-h4" href="#sec-3-4-2">3.4.2 CED：减少输入阶段的计算</a></li>
+<li><a class="toc-h3" href="#sec-3-5">3.5 算法与系统的协同落地</a></li>
+<li><a class="toc-h2" href="#sec-4">4. 总结</a></li>
+<li><a class="toc-h3" href="#sec-4-1">4.1 全文回顾</a></li>
+<li><a class="toc-h3" href="#sec-4-2">4.2 技术执行中的启发</a></li>
+<li><a class="toc-h2" href="#references">参考文献</a></li>
+          </ul>
+        </aside>
+      </div>
+    </main>
+
+    <footer>
+      <span>Ning Zhang <span lang="zh">/ 张宁</span></span>
+      <span>Updated December 2026</span>
+      <a href="../">Blog</a>
+      <a href="../../">Home</a>
+      <a href="https://github.com/johnning2333">GitHub <span aria-hidden="true">↗</span></a>
+    </footer>
+  </div>
+
+  <button class="back-to-top" type="button" aria-label="Back to top" title="回到顶部">↑</button>
+  <script src="../blog.js" defer></script>
+</body>
+</html>

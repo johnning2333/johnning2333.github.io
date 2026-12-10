@@ -1,0 +1,1934 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MTP-1 · DFlash · DSpark 对比</title>
+<meta name="use-iframe" content="true">
+<meta name="html-box-height-mode" content="auto">
+</head>
+<body>
+<style>:root {
+  color-scheme: light dark;
+  background-color: var(
+    --background,
+    var(--color-background-primary, light-dark(rgb(255 255 255), rgb(24 24 24)))
+  ) !important;
+
+  /* Agent-facing contract; keep in sync with SKILL.md. */
+  --background: var(
+    --color-background-primary,
+    light-dark(rgb(255 255 255), rgb(24 24 24))
+  );
+  --foreground: var(
+    --color-text-primary,
+    light-dark(rgb(26 28 31), rgb(255 255 255))
+  );
+  --card: color-mix(in oklab, var(--foreground) 5%, var(--background));
+  --card-foreground: var(
+    --color-text-primary,
+    light-dark(rgb(26 28 31), rgb(255 255 255))
+  );
+  --popover: var(
+    --color-background-secondary,
+    light-dark(rgb(255 255 255), rgb(45 45 45))
+  );
+  --popover-foreground: var(
+    --color-text-primary,
+    light-dark(rgb(26 28 31), rgb(255 255 255))
+  );
+  --primary: var(
+    --color-text-info,
+    light-dark(rgb(51 156 255), rgb(131 195 255))
+  );
+  --primary-foreground: var(
+    --color-text-inverse,
+    light-dark(rgb(255 255 255), rgb(13 13 13))
+  );
+  --secondary: var(
+    --color-background-secondary,
+    light-dark(rgb(255 255 255 / 96%), rgb(54 54 54 / 96%))
+  );
+  --secondary-foreground: var(
+    --color-text-primary,
+    light-dark(rgb(26 28 31), rgb(255 255 255))
+  );
+  --muted: color-mix(in srgb, var(--foreground) 10%, transparent);
+  --muted-foreground: var(
+    --color-text-secondary,
+    light-dark(rgb(26 28 31 / 49.4%), rgb(255 255 255 / 49.8%))
+  );
+  --accent: var(
+    --color-background-info,
+    light-dark(rgb(229 242 255), rgb(13 39 63))
+  );
+  --accent-foreground: var(
+    --color-text-info,
+    light-dark(rgb(51 156 255), rgb(131 195 255))
+  );
+  --destructive: var(
+    --color-text-warning,
+    light-dark(rgb(226 85 7), rgb(255 133 73))
+  );
+  --border: var(
+    --color-border-secondary,
+    light-dark(rgb(26 28 31 / 8%), rgb(255 255 255 / 8.2%))
+  );
+  --input: var(
+    --color-border-primary,
+    light-dark(
+      rgb(26 28 31 / 11.8%),
+      color-mix(in oklab, rgb(0 0 0) 10%, transparent)
+    )
+  );
+  --ring: var(
+    --color-ring-primary,
+    light-dark(rgb(51 156 255), rgb(131 195 255 / 76%))
+  );
+  --font-size-base: var(--font-text-md-size, 14px);
+  --blue: light-dark(rgb(51 156 255), rgb(51 156 255));
+  --orange: light-dark(rgb(226 85 7), rgb(251 106 34));
+  --green: light-dark(rgb(0 162 64), rgb(64 201 119));
+  --red: light-dark(rgb(224 46 42), rgb(255 103 100));
+  --purple: light-dark(rgb(146 79 247), rgb(173 123 249));
+  --yellow: light-dark(rgb(255 195 0), rgb(255 210 64));
+  --viz-series-1: var(--primary);
+  --viz-series-2: light-dark(rgb(243 136 59), rgb(245 154 86));
+  --viz-series-3: light-dark(rgb(93 201 119), rgb(116 213 139));
+  --viz-series-4: light-dark(rgb(235 119 177), rgb(240 143 192));
+  --viz-series-5: light-dark(rgb(155 121 236), rgb(170 145 239));
+  --viz-series-6: light-dark(rgb(58 185 177), rgb(90 203 194));
+
+  /* Internal implementation variables; not part of the agent contract. */
+  --font-sans: -apple-system, system-ui, "Segoe UI", sans-serif;
+  --font-mono:
+    ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono",
+    monospace;
+  --font-size-normal: max(11px, var(--font-size-base));
+  --font-size-tooltip: calc(var(--font-size-base) - 1px);
+  --font-size-small: max(11px, calc(var(--font-size-base) - 2px));
+  --font-size-h1: calc(var(--font-size-normal) * 1.7142857143);
+  --font-size-h2: calc(var(--font-size-normal) * 1.4285714286);
+  --font-size-h3: calc(var(--font-size-normal) * 1.2857142857);
+  --font-weight-normal: 430;
+  --font-weight-medium: 500;
+  --icon-size: 16px;
+  --line-height-normal: calc(var(--font-size-normal) * 1.5);
+  --line-height-tooltip: calc(var(--font-size-tooltip) * 1.4285714286);
+  --line-height-small: calc(var(--font-size-small) + 4px);
+  --corner-shape: round;
+  --radius: var(--border-radius-lg, 10px);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-2xl: calc(var(--radius) * 1.6);
+  --radius-full: 9999px;
+  --shadow-sm: 0 1px 2px -1px rgb(0 0 0 / 8%);
+  --checkmark-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 17'%3E%3Cpath d='M12.8961 3.64101C13.1297 3.41418 13.4984 3.37523 13.7779 3.56581C14.0571 3.75635 14.1554 4.11331 14.0299 4.41347L13.9615 4.53847L7.71151 13.7045C7.59411 13.8767 7.4063 13.9877 7.19881 14.0072C6.99136 14.0267 6.78564 13.9533 6.63826 13.806L2.88826 10.056L2.79842 9.9457C2.6192 9.67407 2.64927 9.30496 2.88826 9.06581C3.12738 8.82669 3.49647 8.79676 3.76815 8.97597L3.8785 9.06581L7.03084 12.2182L12.8053 3.74941L12.8961 3.64101Z'/%3E%3C/svg%3E");
+
+  /* Legacy aliases; not part of the current agent contract. */
+  --viz-bg: transparent;
+  --viz-panel: var(--card);
+  --viz-border: var(--border);
+  --viz-text: var(--foreground);
+  --viz-muted: var(--muted-foreground);
+  --viz-accent: var(--primary);
+  --viz-accent-text: var(--primary-foreground);
+  --viz-accent-bg: var(--accent);
+  --viz-font-size: var(--font-size-base);
+  --viz-warning: var(--destructive);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html > body {
+  /* Preserve MCP aliases for older inline renderers without creating :root cycles. */
+  --color-background-primary: var(
+    --background,
+    light-dark(rgb(255 255 255), rgb(24 24 24))
+  );
+  --color-text-primary: var(
+    --foreground,
+    light-dark(rgb(26 28 31), rgb(255 255 255))
+  );
+  --color-border-secondary: var(
+    --border,
+    light-dark(rgb(26 28 31 / 8%), rgb(255 255 255 / 8.2%))
+  );
+
+  margin: 0;
+  padding: var(--visualize-paint-gutter, 0px);
+  color: var(--foreground);
+  background: transparent !important;
+  font-family: var(--font-sans) !important;
+  font-size: var(--font-size-normal);
+  font-weight: var(--font-weight-normal);
+  line-height: var(--line-height-normal);
+}
+
+:root:not([data-app-block-surface], [data-visualize-standalone]) > body {
+  padding: 12px;
+}
+
+a {
+  color: color-mix(in srgb, var(--viz-accent) 80%, var(--viz-text) 20%);
+  cursor: pointer;
+  font-weight: var(--font-weight-medium, 500);
+  text-decoration: none;
+  text-underline-offset: 2px;
+}
+
+a:is(:hover, :focus-visible) {
+  text-decoration-line: underline;
+  text-decoration-style: dashed;
+  text-decoration-thickness: 0.5px;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+p {
+  margin-block: 0;
+}
+
+h1 {
+  font-size: var(--font-size-h1);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.25;
+}
+
+h2 {
+  font-size: var(--font-size-h2);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.25;
+}
+
+h3,
+h4,
+h5,
+h6 {
+  font-size: var(--font-size-h3);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.3;
+}
+
+b,
+strong,
+th {
+  font-weight: var(--font-weight-medium);
+}
+
+code:not(pre code) {
+  display: inline;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  corner-shape: var(--corner-shape);
+  background: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+  overflow-wrap: anywhere;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  word-break: break-word;
+}
+
+.table-responsive {
+  width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--foreground);
+  font: inherit;
+  text-align: start;
+}
+
+.table :is(th, td) {
+  padding-block: 10px;
+  padding-inline: 0 24px;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--border);
+  text-align: start;
+  vertical-align: top;
+}
+
+.table-responsive > .table :is(th, td) {
+  overflow-wrap: break-word;
+}
+
+.table :is(th, td):last-child {
+  padding-inline-end: 0;
+}
+
+.table :is(caption, thead th) {
+  font-weight: 600;
+}
+
+.table thead th {
+  padding-block: 8px;
+  border-bottom-color: color-mix(in srgb, var(--foreground) 16%, transparent);
+}
+
+.table tbody tr:last-child :is(th, td) {
+  border-bottom: 0;
+}
+
+.table.table-sm :is(th, td) {
+  padding-block: 6px;
+}
+
+.table.table-sm :is(th, td):not(:last-child) {
+  padding-inline-end: 16px;
+}
+
+.table :is(.text-end, [align="right"]) {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.table :is(.text-center, [align="center"]) {
+  text-align: center;
+}
+
+.table .text-nowrap {
+  white-space: nowrap;
+}
+
+#widget {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  padding: 0;
+  background: transparent !important;
+}
+
+.card {
+  min-width: 0;
+  padding: 12px;
+  overflow: hidden;
+  overflow-wrap: break-word;
+  border-radius: var(--radius-2xl);
+  corner-shape: var(--corner-shape);
+  color: var(--card-foreground);
+  background: var(--card);
+}
+
+#widget > :not(.card, .progress) {
+  width: 100% !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.tooltip {
+  position: fixed;
+  z-index: 50;
+  top: 0;
+  left: 0;
+  width: max-content;
+  max-width: min(
+    20rem,
+    var(--tooltip-available-width, calc(100vw - 10px)),
+    calc(100vw - 10px)
+  );
+  max-height: min(
+    var(--tooltip-available-height, calc(100vh - 10px)),
+    calc(100vh - 10px)
+  );
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  corner-shape: var(--corner-shape);
+  color: var(--popover-foreground);
+  background: var(--popover);
+  box-shadow: none;
+  font-size: var(--font-size-tooltip);
+  line-height: var(--line-height-tooltip);
+  overflow-wrap: break-word;
+  white-space: normal;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* The shared runtime owns data-tooltip; suppress AppBlock's pseudo-tooltip. */
+main [data-tooltip]::after {
+  content: none;
+}
+
+.viz-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(max(180px, 24%), 1fr));
+  gap: 10px;
+}
+
+.viz-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.viz-stat-value {
+  font-size: var(--font-size-h2);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.25;
+}
+
+.viz-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+hr {
+  width: 100%;
+  height: 1px;
+  margin-block: 6px;
+  border: 0;
+  background: var(--border);
+}
+
+.nav {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+}
+
+.progress {
+  display: flex;
+  height: 8px;
+  margin-block: calc((var(--line-height-normal, 1.5em) - 8px) / 2);
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--muted);
+}
+
+.progress-bar:only-child {
+  border-radius: var(--radius-full);
+}
+
+.progress-bar {
+  height: 100%;
+  flex-shrink: 0;
+  border: 0;
+  background: var(--viz-series-1);
+}
+
+.viz-badge {
+  padding: 3px 8px;
+  border-radius: var(--radius-full);
+  color: var(--accent-foreground);
+  background: var(--accent);
+  font-weight: var(--font-weight-medium);
+}
+
+small,
+.text-small,
+.viz-badge {
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+}
+
+.text-muted {
+  color: var(--muted-foreground);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.viz-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.viz-controls > .form-label {
+  display: grid;
+  min-width: min(100%, 260px);
+  flex: 1 1 280px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 2px 12px;
+  margin-bottom: 0;
+}
+
+.viz-controls > .form-label > :is(.form-control, .form-range, .form-select) {
+  grid-column: 1 / -1;
+}
+
+.btn,
+.nav-link,
+.form-check-input,
+.form-control,
+.form-range,
+.form-select {
+  font: inherit;
+}
+
+.btn,
+.nav-link {
+  appearance: button;
+  display: inline-flex;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  min-height: 28px;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0 8px;
+  -webkit-app-region: no-drag;
+  border: 1px solid var(--input);
+  border-radius: var(--radius-lg);
+  corner-shape: var(--corner-shape);
+  color: var(--secondary-foreground);
+  background: var(--secondary);
+  cursor: var(--cursor-interaction, pointer);
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+.btn:is(.btn-block, .viz-tile) {
+  inline-size: 100%;
+}
+
+.btn.viz-tile {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+a.btn {
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.btn:not(:disabled):hover,
+.nav-link:not(:disabled):not([aria-disabled="true"]):hover {
+  background: color-mix(in srgb, var(--foreground) 6%, var(--secondary));
+}
+
+.btn-primary {
+  border-color: transparent;
+  color: var(--primary-foreground);
+  background: var(--foreground);
+  background-clip: padding-box;
+}
+
+.btn-primary .text-muted {
+  color: color-mix(in srgb, var(--primary-foreground) 50%, transparent);
+}
+
+.btn-primary:not(:disabled):hover {
+  background: color-mix(in srgb, var(--foreground) 80%, transparent);
+  background-clip: padding-box;
+}
+
+.btn-ghost {
+  border-color: transparent;
+  color: var(--muted-foreground);
+  background: transparent;
+}
+
+.btn-ghost:not(:disabled):hover {
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--foreground) 6%, var(--secondary));
+}
+
+.nav-pills .nav-link {
+  min-width: 0;
+  border-color: transparent;
+  color: var(--muted-foreground);
+  background: transparent;
+}
+
+.nav-justified .nav-link {
+  flex: 1 1 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.nav-pills .nav-link.active {
+  color: var(--foreground);
+  background: var(--muted);
+}
+
+.btn:disabled,
+.nav-link:disabled,
+.nav-link[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+[data-lucide] {
+  stroke-width: 1.6;
+}
+
+.form-label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--foreground);
+}
+
+.form-control {
+  display: block;
+  width: 100%;
+  min-height: 28px;
+  padding: 0 8px;
+  outline: none;
+  border: 1px solid var(--input);
+  border-radius: var(--radius-lg);
+  corner-shape: var(--corner-shape);
+  color: var(--foreground);
+  background: var(--secondary);
+}
+
+.form-control::placeholder {
+  color: var(--muted-foreground);
+}
+
+.form-control[type="file"] {
+  padding: 0;
+  overflow: hidden;
+  cursor: var(--cursor-interaction, pointer);
+}
+
+.form-control[type="file"]::file-selector-button {
+  min-height: 26px;
+  margin-right: 8px;
+  padding: 0 8px;
+  border: 0;
+  border-right: 1px solid var(--input);
+  color: var(--secondary-foreground);
+  background: var(--secondary);
+  cursor: inherit;
+  font: inherit;
+}
+
+.form-control[type="file"]:not(:disabled):hover::file-selector-button {
+  background: color-mix(in srgb, var(--foreground) 6%, var(--secondary));
+}
+
+.form-control-color[type="color"] {
+  width: 40px;
+  height: 28px;
+  padding: 3px;
+  cursor: var(--cursor-interaction, pointer);
+}
+
+.form-control-color[type="color"]::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.form-control-color[type="color"]::-webkit-color-swatch {
+  border: 0;
+  border-radius: calc(var(--radius-lg) - 4px);
+  corner-shape: var(--corner-shape);
+}
+
+textarea.form-control {
+  height: auto;
+  min-height: 72px;
+  padding: 8px 10px;
+  resize: vertical;
+}
+
+.form-control:focus-visible {
+  border-color: var(--ring);
+  box-shadow: inset 0 0 0 1px var(--ring);
+}
+
+.form-control:disabled,
+.form-select:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.form-select {
+  appearance: none;
+  display: block;
+  width: 100%;
+  min-height: 28px;
+  margin: 0;
+  padding: 0 32px 0 8px;
+  outline: none;
+  border: 1px solid var(--input);
+  border-radius: var(--radius-lg);
+  corner-shape: var(--corner-shape);
+  color: var(--foreground);
+  background-color: var(--secondary);
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--muted-foreground) 50%),
+    linear-gradient(135deg, var(--muted-foreground) 50%, transparent 50%);
+  background-position:
+    calc(100% - 14px) 50%,
+    calc(100% - 10px) 50%;
+  background-repeat: no-repeat;
+  background-size: 4px 4px;
+  cursor: var(--cursor-interaction, default);
+}
+
+.form-select:not(:disabled):hover {
+  background-color: color-mix(in srgb, var(--foreground) 6%, var(--secondary));
+}
+
+.form-select:focus-visible {
+  border-color: var(--ring);
+  box-shadow: inset 0 0 0 1px var(--ring);
+}
+
+.form-check {
+  display: flex;
+  min-height: 20px;
+  align-items: center;
+  gap: 6px;
+}
+
+.form-check-input {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  margin: 0;
+  border: 1px solid var(--input);
+  color: var(--primary-foreground);
+  background-color: transparent;
+  cursor: var(--cursor-interaction, default);
+  transition:
+    background-color 150ms,
+    border-color 150ms,
+    box-shadow 150ms;
+}
+
+.form-check:not(.form-switch) .form-check-input[type="checkbox"] {
+  border-color: var(--input);
+  border-radius: var(--radius-sm);
+  corner-shape: var(--corner-shape);
+  background-color: var(--secondary);
+  box-shadow: var(--shadow-sm);
+}
+
+.form-check:not(.form-switch)
+  .form-check-input:not(:disabled):not(:checked):hover {
+  background-color: var(--card);
+}
+
+.form-check:not(.form-switch) .form-check-input[type="checkbox"]:checked {
+  border-color: var(--primary);
+  background-color: var(--primary);
+}
+
+.form-check:not(.form-switch)
+  .form-check-input[type="checkbox"]:checked::before {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--primary-foreground);
+  content: "";
+  mask: var(--checkmark-image) center / 12px 12px no-repeat;
+}
+
+.form-check-input[type="radio"] {
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-full);
+}
+
+.form-check-input[type="radio"]:checked {
+  border: 2px solid var(--primary);
+  background:
+    radial-gradient(circle, var(--primary-foreground) 0 2.5px, transparent 3px),
+    var(--primary);
+}
+
+.form-check:not(.form-switch) .form-check-input:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.form-check:not(.form-switch) .form-check-input:disabled {
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.form-check:not(.form-switch) .form-check-input:disabled + .form-check-label {
+  cursor: not-allowed;
+}
+
+.form-switch .form-check-input:disabled,
+.form-switch .form-check-input:disabled + .form-check-label {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.form-check-label {
+  color: var(--foreground);
+  cursor: var(--cursor-interaction, default);
+}
+
+.form-switch .form-check-input {
+  position: relative;
+  width: 32px;
+  height: 20px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--muted);
+  box-shadow: none;
+  transition: background-color 200ms cubic-bezier(0, 0, 0.2, 1);
+}
+
+.form-switch .form-check-input::before {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border: 1px solid light-dark(var(--primary-foreground), var(--foreground));
+  border-radius: var(--radius-full);
+  background: light-dark(var(--primary-foreground), var(--foreground));
+  box-shadow: var(--shadow-sm);
+  content: "";
+  transform: translate(2px, -50%);
+  transition: transform 200ms cubic-bezier(0, 0, 0.2, 1);
+}
+
+.form-switch .form-check-input:checked {
+  background: var(--primary);
+}
+
+.form-switch .form-check-input:checked::before {
+  transform: translate(14px, -50%);
+}
+
+.form-switch .form-check-input:focus-visible {
+  box-shadow: 0 0 0 2px var(--ring);
+}
+
+.form-range {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 28px;
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  outline: none;
+  border: 0;
+  accent-color: var(--primary);
+  background: linear-gradient(
+      color-mix(in srgb, var(--foreground) 7%, transparent),
+      color-mix(in srgb, var(--foreground) 7%, transparent)
+    )
+    center / 100% 2px no-repeat;
+}
+
+.form-range::-webkit-slider-runnable-track {
+  height: 28px;
+  background: transparent;
+}
+
+.form-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: light-dark(var(--primary-foreground), var(--foreground));
+}
+
+.form-range:focus-visible::-webkit-slider-thumb {
+  border-color: var(--ring);
+  box-shadow: inset 0 0 0 1px var(--ring);
+}
+
+.form-range::-moz-range-track {
+  height: 28px;
+  background: transparent;
+}
+
+.form-range::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: light-dark(var(--primary-foreground), var(--foreground));
+}
+
+.form-range:focus-visible::-moz-range-thumb {
+  border-color: var(--ring);
+  box-shadow: inset 0 0 0 1px var(--ring);
+}
+
+.form-range:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.btn:not(.btn-primary, .viz-tile):is(
+  [aria-pressed="true"],
+  [aria-selected="true"],
+  .is-selected
+) {
+  border-color: var(--primary);
+  color: var(--primary-foreground);
+  background: var(--primary);
+}
+
+.btn.viz-tile:is([aria-pressed="true"], [aria-selected="true"], .is-selected) {
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.btn:focus-visible,
+.nav-link:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .btn,
+  .nav-link,
+  .form-control,
+  .form-select {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* Keep small-screen WebKit from zooming when a text field receives focus. */
+  .form-control,
+  .form-select {
+    font-size: max(16px, var(--font-size-normal));
+  }
+
+  .form-control[type="file"]::file-selector-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .form-control-color[type="color"] {
+    width: 44px;
+    height: 44px;
+  }
+
+  .form-control:is(
+    [type="date"],
+    [type="datetime-local"],
+    [type="month"],
+    [type="time"],
+    [type="week"]
+  ) {
+    min-width: 0;
+    max-width: 100%;
+    padding-block: 8px;
+  }
+
+  .form-check {
+    min-height: 44px;
+    padding-inline: 15px;
+  }
+
+  .form-check-input {
+    position: relative;
+  }
+
+  .form-check-input::after {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 44px;
+    height: 44px;
+    content: "";
+    transform: translate(-50%, -50%);
+  }
+
+  .form-check-label {
+    display: inline-flex;
+    min-width: 44px;
+    min-height: 44px;
+    align-items: center;
+  }
+
+  .form-range {
+    height: 44px;
+    touch-action: pan-y;
+  }
+
+  .form-range::-webkit-slider-runnable-track {
+    height: 44px;
+  }
+
+  .form-range::-moz-range-track {
+    height: 44px;
+  }
+
+  .form-range::-webkit-slider-thumb {
+    margin-top: 12px;
+  }
+}
+
+svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+#widget > svg {
+  width: 100%;
+}
+
+/* Model-authored chart rules can otherwise stretch icons after these styles load. */
+svg.lucide {
+  display: block;
+  width: var(--icon-size) !important;
+  height: var(--icon-size) !important;
+  flex: none;
+  margin: 0 !important;
+  stroke-width: 1.6;
+}
+
+.text-warning,
+.text-destructive {
+  color: var(--destructive);
+}
+
+:root { background-color: transparent !important; }</style>
+<script>
+(() => {
+  const root = document.documentElement;
+  const initialGlobals =
+    globalThis.__codexVisualizationInitialGlobals ?? globalThis.openai;
+  delete globalThis.__codexVisualizationInitialGlobals;
+  let appliedProperties = [];
+
+  const applyHostStyleVariables = (styleVariables) => {
+    if (styleVariables == null || typeof styleVariables !== "object") {
+      return;
+    }
+    for (const property of appliedProperties) {
+      root.style.removeProperty(property);
+    }
+    appliedProperties = [];
+    for (const [property, value] of Object.entries(styleVariables)) {
+      if (property.startsWith("--") && typeof value === "string") {
+        root.style.setProperty(property, value);
+        appliedProperties.push(property);
+      }
+    }
+  };
+
+  const syncHostStyles = (globals) => {
+    applyHostStyleVariables(globals?.visualizationStyleVariables);
+  };
+
+  syncHostStyles(initialGlobals);
+  globalThis.addEventListener("openai:set_globals", (event) => {
+    syncHostStyles(event.detail?.globals);
+  });
+})();
+</script>
+
+<div id="speculative-drafters-comparison">
+  <h2>DeepSeek-V3 MTP-1、DFlash、DSpark：同一条投机解码链路</h2>
+
+  <div class="sc-common-start" aria-label="三种方案共同起点">
+    <div class="sc-token-row">
+      <span class="sc-token sc-context-token">A</span>
+      <span class="sc-token sc-context-token">B</span>
+      <span class="sc-token sc-context-token">C</span>
+    </div>
+    <span class="sc-arrow">→</span>
+    <div class="sc-node sc-target-node"><strong>Target Model</strong><span>正常 forward</span></div>
+    <span class="sc-arrow">→</span>
+    <div class="sc-anchor-output"><span class="sc-token sc-anchor-token">D</span><span>Anchor / 上轮 bonus</span></div>
+  </div>
+
+  <div class="sc-target-features">
+    <span><strong>主模型可提供：</strong>最后一层表示 h</span>
+    <span>或多层 hidden states → H<sub>ctx</sub></span>
+  </div>
+
+  <div class="sc-columns" aria-label="三种草稿生成方案对比">
+    <section class="sc-method sc-mtp" aria-labelledby="sc-mtp-title">
+      <div class="sc-method-head">
+        <h3 id="sc-mtp-title">DeepSeek-V3 MTP-1</h3>
+        <span>原生训练模块 · 自回归 drafter</span>
+      </div>
+
+      <div class="sc-row-label">送入 drafter 的信息</div>
+      <div class="sc-inputs">
+        <span>主模型最后表示 h</span>
+        <span>＋当前已采样 Token embedding</span>
+      </div>
+
+      <div class="sc-down">↓</div>
+
+      <div class="sc-row-label">Draft 计算</div>
+      <div class="sc-serial-chain" aria-label="MTP-1 串行生成候选">
+        <div class="sc-chain-step">
+          <span>h + Emb(D)</span>
+          <strong>MTP-1 Transformer</strong>
+          <span>→ E</span>
+        </div>
+        <div class="sc-chain-arrow">E ↓</div>
+        <div class="sc-chain-step">
+          <span>state + Emb(E)</span>
+          <strong>MTP-1 Transformer</strong>
+          <span>→ F</span>
+        </div>
+        <div class="sc-chain-arrow">F ↓</div>
+        <div class="sc-chain-step">
+          <span>state + Emb(F)</span>
+          <strong>MTP-1 Transformer</strong>
+          <span>→ G</span>
+        </div>
+        <div class="sc-chain-arrow">G ↓</div>
+        <div class="sc-chain-step">
+          <span>state + Emb(G)</span>
+          <strong>MTP-1 Transformer</strong>
+          <span>→ H</span>
+        </div>
+      </div>
+
+      <div class="sc-cost sc-mtp-cost">较重浅层 forward × γ</div>
+
+      <div class="sc-row-label">Block 内依赖</div>
+      <div class="sc-dependency">
+        <strong>D → E → F → G → H</strong>
+        <span>后一个位置看到前面实际采样结果</span>
+      </div>
+
+      <div class="sc-row-label">验证前处理</div>
+      <div class="sc-preverify"><span>通常使用较短、预设长度</span><span>E F G H</span></div>
+
+      <div class="sc-tradeoff"><strong>优点：</strong>候选有完整因果链</div>
+      <div class="sc-tradeoff"><strong>瓶颈：</strong>draft 延迟随 γ 线性增长</div>
+    </section>
+
+    <section class="sc-method sc-dflash" aria-labelledby="sc-dflash-title">
+      <div class="sc-method-head">
+        <h3 id="sc-dflash-title">DFlash</h3>
+        <span>独立 block-diffusion · 并行 drafter</span>
+      </div>
+
+      <div class="sc-row-label">送入 drafter 的信息</div>
+      <div class="sc-inputs">
+        <span>多层主模型特征 H<sub>ctx</sub></span>
+        <span>D + MASK × γ</span>
+      </div>
+
+      <div class="sc-down">↓</div>
+
+      <div class="sc-row-label">Draft 计算</div>
+      <div class="sc-parallel-draft">
+        <div class="sc-mask-row">
+          <span class="sc-token sc-anchor-token">D</span>
+          <span class="sc-token sc-mask-token">M</span>
+          <span class="sc-token sc-mask-token">M</span>
+          <span class="sc-token sc-mask-token">M</span>
+          <span class="sc-token sc-mask-token">M</span>
+        </div>
+        <div class="sc-kv-note">H<sub>ctx</sub> → 每一层 K/V injection</div>
+        <div class="sc-heavy-backbone">
+          <strong>DFlash Transformer × N 层</strong>
+          <span>block 内双向 attention</span>
+          <span>一次 denoise forward</span>
+        </div>
+        <div class="sc-parallel-down">↓　↓　↓　↓</div>
+        <div class="sc-token-row sc-centered">
+          <span class="sc-token sc-draft-token">E</span>
+          <span class="sc-token sc-draft-token">F</span>
+          <span class="sc-token sc-draft-token">G</span>
+          <span class="sc-token sc-draft-token">H</span>
+        </div>
+      </div>
+
+      <div class="sc-cost sc-dflash-cost">较深重型 forward × 1</div>
+
+      <div class="sc-row-label">Block 内依赖</div>
+      <div class="sc-dependency">
+        <strong>U₁ ∥ U₂ ∥ U₃ ∥ U₄</strong>
+        <span>位置同时预测，不知道其他位置采样了什么</span>
+      </div>
+
+      <div class="sc-row-label">验证前处理</div>
+      <div class="sc-preverify"><span>通常整块直接提交</span><span>E F G H</span></div>
+
+      <div class="sc-tradeoff"><strong>优点：</strong>长 block 的 draft 成本近似固定</div>
+      <div class="sc-tradeoff"><strong>瓶颈：</strong>后缀连贯性与接受率衰减</div>
+    </section>
+
+    <section class="sc-method sc-dspark" aria-labelledby="sc-dspark-title">
+      <div class="sc-method-head">
+        <h3 id="sc-dspark-title">DSpark</h3>
+        <span>DFlash backbone + 轻量串行修正</span>
+      </div>
+
+      <div class="sc-row-label">送入 drafter 的信息</div>
+      <div class="sc-inputs">
+        <span>多层主模型特征 H<sub>ctx</sub></span>
+        <span>D + MASK × (γ−1)</span>
+      </div>
+
+      <div class="sc-down">↓</div>
+
+      <div class="sc-row-label">Draft 计算</div>
+      <div class="sc-parallel-draft">
+        <div class="sc-mask-row">
+          <span class="sc-token sc-anchor-token">D</span>
+          <span class="sc-token sc-mask-token">M</span>
+          <span class="sc-token sc-mask-token">M</span>
+          <span class="sc-token sc-mask-token">M</span>
+        </div>
+        <div class="sc-kv-note">H<sub>ctx</sub> → 每一层 K/V injection</div>
+        <div class="sc-heavy-backbone">
+          <strong>DFlash-style Backbone</strong>
+          <span>一次得到 U₁ U₂ U₃ U₄</span>
+        </div>
+        <div class="sc-down">↓</div>
+        <div class="sc-light-chain">
+          <span>U₁+B(D) → E</span>
+          <span>U₂+B(E) → F</span>
+          <span>U₃+B(F) → G</span>
+          <span>U₄+B(G) → H</span>
+        </div>
+      </div>
+
+      <div class="sc-cost sc-dspark-cost">重 forward × 1 ＋ 极轻 head × γ</div>
+
+      <div class="sc-row-label">Block 内依赖</div>
+      <div class="sc-dependency">
+        <strong>并行 U₁…U₄ ＋ 轻量 E→F→G→H</strong>
+        <span>重语义并行，采样依赖串行补充</span>
+      </div>
+
+      <div class="sc-row-label">验证前处理</div>
+      <div class="sc-scheduler-box">
+        <span>confidence c₁…c₄</span>
+        <span>＋ batch / SPS(B)</span>
+        <strong>Prefix Scheduler</strong>
+        <div class="sc-token-row sc-centered">
+          <span class="sc-token sc-draft-token">E</span>
+          <span class="sc-token sc-draft-token">F</span>
+          <span class="sc-token sc-draft-token">G</span>
+          <span class="sc-token sc-drop-token">H</span>
+        </div>
+      </div>
+
+      <div class="sc-tradeoff"><strong>优点：</strong>同时降低 draft 串行延迟和验证浪费</div>
+      <div class="sc-tradeoff"><strong>代价：</strong>增加 sequential/confidence/scheduler 组件</div>
+    </section>
+  </div>
+
+  <section class="sc-common-verify" aria-label="共同的主模型验证阶段">
+    <div class="sc-verify-title"><strong>三者最后都进入同一套标准投机验证协议</strong></div>
+    <div class="sc-verify-flow">
+      <div class="sc-token-row">
+        <span class="sc-token sc-anchor-token">D</span>
+        <span class="sc-token sc-draft-token">E</span>
+        <span class="sc-token sc-draft-token">F</span>
+        <span class="sc-token sc-reject-token">G</span>
+      </div>
+      <span class="sc-arrow">→</span>
+      <div class="sc-node sc-target-node"><strong>Target Model 一次 forward</strong><span>同时计算候选位置分布</span></div>
+      <span class="sc-arrow">→</span>
+      <div class="sc-verdict"><span>E ✓</span><span>F ✓</span><span>G ✕ → G*</span></div>
+    </div>
+    <div class="sc-bonus">全部候选接受时，同一次 forward 再输出 1 个 bonus token</div>
+  </section>
+
+  <div class="table-responsive">
+    <table class="table table-sm">
+      <thead>
+        <tr><th>核心维度</th><th>MTP-1</th><th>DFlash</th><th>DSpark</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Draft 范式</td><td>自回归</td><td>完全并行</td><td>半自回归</td></tr>
+        <tr><td>重计算次数</td><td>随 γ 线性增加</td><td>1 次</td><td>1 次</td></tr>
+        <tr><td>已采样 Token 依赖</td><td>完整因果依赖</td><td>无</td><td>低秩 Markov / RNN</td></tr>
+        <tr><td>Attention</td><td>Causal</td><td>block 内双向</td><td>backbone 双向 + head 串行</td></tr>
+        <tr><td>验证长度</td><td>通常短且预设</td><td>通常固定整块</td><td>置信度与负载动态裁剪</td></tr>
+        <tr><td>主要解决的问题</td><td>预测准确与因果连贯</td><td>消除 draft 串行瓶颈</td><td>并行速度 + 后缀连贯 + 服务吞吐</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<style>
+  #speculative-drafters-comparison {
+    color: var(--foreground);
+    display: grid;
+    align-content: start;
+    grid-auto-rows: max-content;
+    gap: 14px;
+    width: 100%;
+  }
+  #speculative-drafters-comparison h2,
+  #speculative-drafters-comparison h3 { margin: 0; }
+  #speculative-drafters-comparison .sc-common-start,
+  #speculative-drafters-comparison .sc-verify-flow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  #speculative-drafters-comparison .sc-token-row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  #speculative-drafters-comparison .sc-centered { justify-content: center; }
+  #speculative-drafters-comparison .sc-token {
+    display: inline-grid;
+    place-items: center;
+    min-width: 31px;
+    min-height: 31px;
+    padding: 4px 7px;
+    font-weight: 500;
+  }
+  #speculative-drafters-comparison .sc-context-token { background: color-mix(in srgb, var(--muted) 70%, transparent); }
+  #speculative-drafters-comparison .sc-anchor-token { background: color-mix(in srgb, var(--purple) 22%, transparent); }
+  #speculative-drafters-comparison .sc-mask-token { background: color-mix(in srgb, var(--blue) 14%, transparent); }
+  #speculative-drafters-comparison .sc-draft-token { background: color-mix(in srgb, var(--green) 22%, transparent); }
+  #speculative-drafters-comparison .sc-drop-token { background: color-mix(in srgb, var(--red) 18%, transparent); text-decoration: line-through; }
+  #speculative-drafters-comparison .sc-reject-token { background: color-mix(in srgb, var(--yellow) 23%, transparent); }
+  #speculative-drafters-comparison .sc-arrow,
+  #speculative-drafters-comparison .sc-down { color: var(--muted-foreground); text-align: center; }
+  #speculative-drafters-comparison .sc-node {
+    display: grid;
+    gap: 3px;
+    padding: 9px 11px;
+    text-align: center;
+    background: color-mix(in srgb, var(--muted) 45%, transparent);
+  }
+  #speculative-drafters-comparison .sc-target-node { background: color-mix(in srgb, var(--purple) 11%, transparent); }
+  #speculative-drafters-comparison .sc-anchor-output { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 7px; }
+  #speculative-drafters-comparison .sc-target-features {
+    display: flex;
+    justify-content: center;
+    gap: 18px;
+    flex-wrap: wrap;
+    color: var(--muted-foreground);
+  }
+  #speculative-drafters-comparison .sc-columns {
+    display: grid;
+    grid-template-columns: repeat(3,minmax(0,1fr));
+    gap: 14px;
+    align-items: stretch;
+  }
+  #speculative-drafters-comparison .sc-method {
+    display: grid;
+    grid-template-rows: auto auto auto auto auto auto auto auto auto auto auto auto;
+    align-content: start;
+    gap: 9px;
+    padding-top: 10px;
+    border-top: 3px solid var(--viz-series-1);
+  }
+  #speculative-drafters-comparison .sc-dflash { border-top-color: var(--viz-series-2); }
+  #speculative-drafters-comparison .sc-dspark { border-top-color: var(--viz-series-3); }
+  #speculative-drafters-comparison .sc-method-head { display: grid; gap: 3px; min-height: 48px; }
+  #speculative-drafters-comparison .sc-method-head > span { color: var(--muted-foreground); }
+  #speculative-drafters-comparison .sc-row-label {
+    padding-top: 6px;
+    border-top: 1px solid var(--border);
+    color: var(--muted-foreground);
+    font-weight: 500;
+  }
+  #speculative-drafters-comparison .sc-inputs,
+  #speculative-drafters-comparison .sc-dependency,
+  #speculative-drafters-comparison .sc-preverify,
+  #speculative-drafters-comparison .sc-tradeoff {
+    display: grid;
+    gap: 4px;
+    padding: 8px;
+    background: color-mix(in srgb, var(--muted) 40%, transparent);
+  }
+  #speculative-drafters-comparison .sc-inputs { min-height: 52px; }
+  #speculative-drafters-comparison .sc-serial-chain { display: grid; gap: 4px; }
+  #speculative-drafters-comparison .sc-chain-step {
+    display: grid;
+    gap: 3px;
+    padding: 7px;
+    text-align: center;
+    background: color-mix(in srgb, var(--viz-series-1) 12%, transparent);
+  }
+  #speculative-drafters-comparison .sc-chain-step > span { color: var(--muted-foreground); }
+  #speculative-drafters-comparison .sc-chain-arrow { text-align: center; color: var(--viz-series-1); }
+  #speculative-drafters-comparison .sc-parallel-draft { display: grid; gap: 7px; }
+  #speculative-drafters-comparison .sc-mask-row { display: flex; justify-content: center; gap: 4px; flex-wrap: wrap; }
+  #speculative-drafters-comparison .sc-kv-note { text-align: center; color: var(--purple); }
+  #speculative-drafters-comparison .sc-heavy-backbone {
+    display: grid;
+    gap: 3px;
+    padding: 10px 6px;
+    text-align: center;
+    background: color-mix(in srgb, var(--viz-series-2) 14%, transparent);
+  }
+  #speculative-drafters-comparison .sc-dspark .sc-heavy-backbone { background: color-mix(in srgb, var(--viz-series-3) 14%, transparent); }
+  #speculative-drafters-comparison .sc-heavy-backbone > span { color: var(--muted-foreground); }
+  #speculative-drafters-comparison .sc-parallel-down { color: var(--viz-series-2); text-align: center; }
+  #speculative-drafters-comparison .sc-light-chain { display: grid; gap: 4px; }
+  #speculative-drafters-comparison .sc-light-chain span {
+    padding: 5px;
+    text-align: center;
+    background: color-mix(in srgb, var(--viz-series-3) 9%, transparent);
+  }
+  #speculative-drafters-comparison .sc-cost {
+    padding: 7px;
+    text-align: center;
+    font-weight: 500;
+  }
+  #speculative-drafters-comparison .sc-mtp-cost { background: color-mix(in srgb, var(--viz-series-1) 13%, transparent); }
+  #speculative-drafters-comparison .sc-dflash-cost { background: color-mix(in srgb, var(--viz-series-2) 13%, transparent); }
+  #speculative-drafters-comparison .sc-dspark-cost { background: color-mix(in srgb, var(--viz-series-3) 13%, transparent); }
+  #speculative-drafters-comparison .sc-dependency { min-height: 57px; }
+  #speculative-drafters-comparison .sc-dependency span,
+  #speculative-drafters-comparison .sc-preverify span:first-child { color: var(--muted-foreground); }
+  #speculative-drafters-comparison .sc-scheduler-box {
+    display: grid;
+    gap: 4px;
+    padding: 8px;
+    text-align: center;
+    background: color-mix(in srgb, var(--viz-series-3) 10%, transparent);
+  }
+  #speculative-drafters-comparison .sc-scheduler-box > span { color: var(--muted-foreground); }
+  #speculative-drafters-comparison .sc-common-verify {
+    display: grid;
+    gap: 10px;
+    padding: 12px 0;
+    border-top: 2px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+  #speculative-drafters-comparison .sc-verify-title,
+  #speculative-drafters-comparison .sc-bonus { text-align: center; }
+  #speculative-drafters-comparison .sc-bonus { color: var(--muted-foreground); }
+  #speculative-drafters-comparison .sc-verdict { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  #speculative-drafters-comparison .sc-verdict span { padding: 5px 7px; background: color-mix(in srgb, var(--muted) 45%, transparent); }
+  #speculative-drafters-comparison .table { margin: 0; }
+  @media (max-width: 760px) {
+    #speculative-drafters-comparison .sc-columns { grid-template-columns: 1fr; }
+    #speculative-drafters-comparison .sc-method { grid-template-rows: none; }
+  }
+  @media (max-width: 430px) {
+    #speculative-drafters-comparison .sc-common-start,
+    #speculative-drafters-comparison .sc-verify-flow { flex-direction: column; }
+    #speculative-drafters-comparison .sc-target-features { display: grid; justify-items: center; gap: 5px; }
+  }
+</style>
+
+<style id="codex-visualization-document-overflow">html,body{overflow:hidden!important}</style>
+<script id="codex-visualization-tooltip">/* oxlint-disable typescript/no-unsafe-argument, typescript/no-unsafe-call, typescript/no-unsafe-return */
+// Runs inside the visualization sandbox, not the host webview.
+(() => {
+  if (window.FloatingUIDOM == null) {
+    return;
+  }
+  const { autoUpdate, computePosition, flip, offset, shift, size } =
+    window.FloatingUIDOM;
+  const tooltipPlacements = new Set(["top", "right", "bottom", "left"]);
+  const tooltipId = `codex-visualization-tooltip-${
+    window.crypto?.randomUUID?.() ?? Date.now().toString(36)
+  }`;
+  const tooltipGap = 5;
+  const hoverDelay = 700;
+  const skipDelay = 300;
+  let activeTrigger = null;
+  let pendingTrigger = null;
+  let tooltip = null;
+  let openTimeout = null;
+  let autoUpdateCleanup = null;
+  let positionRequest = 0;
+  let skipDelayUntil = 0;
+  let lastPointerWasTouch = false;
+  let pinnedByTouch = false;
+
+  const getTrigger = (target) =>
+    target?.nodeType === Node.ELEMENT_NODE
+      ? target.closest("[data-tooltip]")
+      : null;
+  const containsTarget = (trigger, target) =>
+    target?.nodeType != null && trigger.contains(target);
+  const getContent = (trigger) =>
+    trigger.getAttribute("data-tooltip")?.trim() ?? "";
+  const getPlacement = (trigger) => {
+    const placement = trigger.getAttribute("data-tooltip-placement");
+    return tooltipPlacements.has(placement) ? placement : "top";
+  };
+  const getTooltip = () => {
+    if (tooltip == null) {
+      tooltip = document.createElement("div");
+      tooltip.id = tooltipId;
+      tooltip.className = "tooltip";
+      tooltip.setAttribute("role", "tooltip");
+    }
+    return tooltip;
+  };
+  const setDescribedBy = (trigger, described) => {
+    const ids = new Set(
+      (trigger.getAttribute("aria-describedby") ?? "")
+        .split(/\s+/)
+        .filter(Boolean),
+    );
+    if (described) {
+      ids.add(tooltipId);
+    } else {
+      ids.delete(tooltipId);
+    }
+    if (ids.size === 0) {
+      trigger.removeAttribute("aria-describedby");
+    } else {
+      trigger.setAttribute("aria-describedby", [...ids].join(" "));
+    }
+  };
+  const clearOpenTimeout = () => {
+    if (openTimeout != null) {
+      window.clearTimeout(openTimeout);
+      openTimeout = null;
+    }
+    pendingTrigger = null;
+  };
+  const closeTooltip = (activateSkipDelay = true) => {
+    clearOpenTimeout();
+    pinnedByTouch = false;
+    positionRequest += 1;
+    autoUpdateCleanup?.();
+    autoUpdateCleanup = null;
+    if (activeTrigger == null) {
+      return;
+    }
+    setDescribedBy(activeTrigger, false);
+    activeTrigger = null;
+    tooltip?.remove();
+    if (activateSkipDelay) {
+      skipDelayUntil = Date.now() + skipDelay;
+    }
+  };
+  const updatePosition = (trigger, floating) => {
+    const request = ++positionRequest;
+    void computePosition(trigger, floating, {
+      middleware: [
+        offset(tooltipGap),
+        flip({ padding: tooltipGap }),
+        shift({ padding: tooltipGap }),
+        size({
+          padding: tooltipGap,
+          apply({ availableHeight, availableWidth, elements }) {
+            elements.floating.style.setProperty(
+              "--tooltip-available-width",
+              `${Math.max(0, availableWidth)}px`,
+            );
+            elements.floating.style.setProperty(
+              "--tooltip-available-height",
+              `${Math.max(0, availableHeight)}px`,
+            );
+          },
+        }),
+      ],
+      placement: getPlacement(trigger),
+      strategy: "fixed",
+    })
+      .then(({ x, y }) => {
+        if (activeTrigger !== trigger || request !== positionRequest) {
+          return;
+        }
+        const scale = window.devicePixelRatio || 1;
+        floating.style.transform = `translate(${Math.round(x * scale) / scale}px, ${Math.round(y * scale) / scale}px)`;
+        floating.style.visibility = "visible";
+      })
+      .catch(() => {
+        if (activeTrigger === trigger && request === positionRequest) {
+          closeTooltip(false);
+        }
+      });
+  };
+  const openTooltip = (trigger) => {
+    const content = getContent(trigger);
+    if (!trigger.isConnected || content.length === 0) {
+      return;
+    }
+    clearOpenTimeout();
+    if (activeTrigger === trigger) {
+      return;
+    }
+    closeTooltip();
+    const floating = getTooltip();
+    floating.textContent = content;
+    floating.style.visibility = "hidden";
+    floating.style.transform = "translate(0, 0)";
+    document.body.appendChild(floating);
+    activeTrigger = trigger;
+    setDescribedBy(trigger, true);
+    autoUpdateCleanup = autoUpdate(trigger, floating, () => {
+      updatePosition(trigger, floating);
+    });
+  };
+  const requestOpen = (trigger, immediate = false) => {
+    if (
+      getContent(trigger).length === 0 ||
+      activeTrigger === trigger ||
+      pendingTrigger === trigger
+    ) {
+      return;
+    }
+    clearOpenTimeout();
+    pendingTrigger = trigger;
+    const delay =
+      immediate || activeTrigger != null || Date.now() < skipDelayUntil
+        ? 0
+        : hoverDelay;
+    if (delay === 0) {
+      openTooltip(trigger);
+      return;
+    }
+    openTimeout = window.setTimeout(() => {
+      openTimeout = null;
+      pendingTrigger = null;
+      openTooltip(trigger);
+    }, delay);
+  };
+  const handlePointerOpen = (event) => {
+    if (event.pointerType === "touch") {
+      return;
+    }
+    const trigger = getTrigger(event.target);
+    if (trigger == null || containsTarget(trigger, event.relatedTarget)) {
+      return;
+    }
+    requestOpen(trigger);
+  };
+  const handlePointer = (event) => {
+    lastPointerWasTouch =
+      event.type === "pointerdown" && event.pointerType === "touch";
+  };
+  const handleTouchClick = (event) => {
+    const isTouch = event.pointerType === "touch" || lastPointerWasTouch;
+    lastPointerWasTouch = false;
+    if (!isTouch || event.detail === 0) {
+      return;
+    }
+    const trigger = getTrigger(event.target);
+    if (
+      trigger == null ||
+      !trigger.isConnected ||
+      getContent(trigger).length === 0 ||
+      (pinnedByTouch && activeTrigger === trigger)
+    ) {
+      if (pinnedByTouch) {
+        closeTooltip();
+      }
+      return;
+    }
+    openTooltip(trigger);
+    pinnedByTouch = activeTrigger === trigger;
+    window.setTimeout(() => {
+      if (activeTrigger === trigger && !trigger.isConnected) {
+        closeTooltip(false);
+      }
+    }, 0);
+  };
+  const handleLeave = (event) => {
+    if (pinnedByTouch) {
+      return;
+    }
+    const trigger = getTrigger(event.target);
+    if (trigger == null || containsTarget(trigger, event.relatedTarget)) {
+      return;
+    }
+    if (activeTrigger === trigger || pendingTrigger === trigger) {
+      closeTooltip();
+    }
+  };
+  const handleFocusIn = (event) => {
+    const trigger = getTrigger(event.target);
+    if (trigger?.matches(":focus-visible")) {
+      requestOpen(trigger, true);
+    }
+  };
+  const handleKeyDown = (event) => {
+    if (event.key === "Escape") {
+      closeTooltip();
+    }
+  };
+  const handleContextMenu = (event) => {
+    lastPointerWasTouch = false;
+    const trigger = getTrigger(event.target);
+    if (activeTrigger === trigger || pendingTrigger === trigger) {
+      closeTooltip();
+    }
+  };
+  const destroy = () => {
+    closeTooltip(false);
+    lastPointerWasTouch = false;
+    document.removeEventListener("pointerover", handlePointerOpen);
+    document.removeEventListener("pointerdown", handlePointer);
+    document.removeEventListener("pointercancel", handlePointer);
+    document.removeEventListener("click", handleTouchClick);
+    document.removeEventListener("pointerout", handleLeave);
+    document.removeEventListener("focusin", handleFocusIn);
+    document.removeEventListener("focusout", handleLeave);
+    document.removeEventListener("keydown", handleKeyDown);
+    document.removeEventListener("contextmenu", handleContextMenu);
+    tooltip = null;
+  };
+
+  document.addEventListener("pointerover", handlePointerOpen);
+  document.addEventListener("pointerdown", handlePointer);
+  document.addEventListener("pointercancel", handlePointer);
+  document.addEventListener("click", handleTouchClick);
+  document.addEventListener("pointerout", handleLeave);
+  document.addEventListener("focusin", handleFocusIn);
+  document.addEventListener("focusout", handleLeave);
+  document.addEventListener("keydown", handleKeyDown);
+  document.addEventListener("contextmenu", handleContextMenu);
+  window.addEventListener("pagehide", destroy, { once: true });
+})();
+</script>
+<script id="codex-visualization-tabs">(() => {
+  const selector = '.nav[role="tablist"] [role="tab"]';
+  const disabled = ':disabled,[aria-disabled="true"]';
+  const selectTab = (selected) => {
+    const panelId = selected.getAttribute("aria-controls");
+    for (const tab of selected.closest('[role="tablist"]').querySelectorAll('[role="tab"]')) {
+      const active = tab === selected;
+      tab.classList.toggle("active", active);
+      tab.setAttribute("aria-selected", String(active));
+      const id = tab.getAttribute("aria-controls");
+      const panel = id && document.getElementById(id);
+      if (panel != null) {
+        panel.hidden = id !== panelId;
+        if (!panel.hidden && selected.id) {
+          panel.setAttribute("aria-labelledby", selected.id);
+        }
+      }
+    }
+  };
+  const interact = (event) => {
+    const tab = event.target?.closest?.(selector);
+    if (event.defaultPrevented || tab == null || tab.matches(disabled)) {
+      return;
+    }
+    if (event.type === "click") {
+      selectTab(tab);
+      return;
+    }
+    const tabs = Array.from(
+      tab.closest('[role="tablist"]').querySelectorAll('[role="tab"]'),
+    ).filter((candidate) => !candidate.matches(disabled));
+    const current = tabs.indexOf(tab);
+    let next;
+    if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+      next = (current + 1) % tabs.length;
+    } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+      next = (current + tabs.length - 1) % tabs.length;
+    } else if (event.key === "Home") {
+      next = 0;
+    } else if (event.key === "End") {
+      next = tabs.length - 1;
+    } else {
+      return;
+    }
+    event.preventDefault();
+    tabs[next].focus();
+    selectTab(tabs[next]);
+  };
+
+  for (const list of document.querySelectorAll('.nav[role="tablist"]')) {
+    const selected =
+      list.querySelector('[role="tab"][aria-selected="true"]') ??
+      list.querySelector('[role="tab"].active') ??
+      list.querySelector('[role="tab"]');
+    if (selected != null) {
+      selectTab(selected);
+    }
+  }
+  document.addEventListener("click", interact);
+  document.addEventListener("keydown", interact);
+  window.addEventListener("pagehide", () => {
+    document.removeEventListener("click", interact);
+    document.removeEventListener("keydown", interact);
+  }, { once: true });
+})();
+</script>
+<script id="codex-visualization-lucide-initialization">(() => {
+  const initialize = () => {
+    globalThis.lucide?.createIcons({ attrs: { width: 16, height: 16 } });
+  };
+  if (globalThis.lucide != null) {
+    initialize();
+    return;
+  }
+  document
+    .getElementById("codex-visualization-lucide")
+    ?.addEventListener("load", initialize, { once: true });
+})();
+</script>
+<style>
+html,body { overflow:visible !important; height:auto; }
+html { background:var(--background,#fff) !important; }
+body { margin:0; padding:24px; box-sizing:border-box; }
+#speculative-drafters-comparison { max-width:1600px; margin:0 auto; }
+@media(max-width:600px) { body { padding:12px; } }
+</style>
+<style id="feishu-expanded-height">
+html,body {height:auto!important;overflow:visible!important;}
+body {min-height:0!important;}
+#speculative-drafters-comparison {min-height:0; height:auto; width:100%; max-width:100%; box-sizing:border-box;}
+</style>
+
+<style id="blog-embed-theme">
+:root[data-theme="light"] {
+  color-scheme: light;
+  --background: #fdfcf9 !important;
+  --color-background-primary: #fdfcf9;
+  --foreground: #222e31;
+  --color-text-primary: #222e31;
+  --muted-foreground: #5c686a;
+  --border: rgba(34, 46, 49, 0.13);
+  --card: #f5f4ee;
+  --popover: #fdfcf9;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #181f21 !important;
+  --color-background-primary: #181f21;
+  --foreground: #e6eae5;
+  --color-text-primary: #e6eae5;
+  --muted-foreground: #9ba7a6;
+  --border: rgba(230, 234, 229, 0.14);
+  --card: #1f282a;
+  --popover: #1f282a;
+}
+html, body {
+  background: var(--background) !important;
+}
+.blog-inline-tooltip {
+  position: fixed;
+  z-index: 9999;
+  max-width: 280px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.45;
+  background: var(--foreground);
+  color: var(--background);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.blog-inline-tooltip[data-open="true"] { opacity: 1; }
+</style>
+<style id="blog-embed-padding">body{margin:0;padding:18px 20px;box-sizing:border-box;}@media(max-width:600px){body{padding:12px;}}</style>
+<script id="blog-inline-tooltip-runtime">
+(() => {
+  const triggers = document.querySelectorAll('[data-tooltip]');
+  if (!triggers.length) return;
+  const tip = document.createElement('div');
+  tip.className = 'blog-inline-tooltip';
+  tip.setAttribute('role', 'tooltip');
+  document.body.appendChild(tip);
+  let active = null;
+  const position = (el) => {
+    const r = el.getBoundingClientRect();
+    const tw = tip.offsetWidth;
+    const th = tip.offsetHeight;
+    let left = r.left + r.width / 2 - tw / 2;
+    left = Math.max(8, Math.min(window.innerWidth - tw - 8, left));
+    let top = r.top - th - 8;
+    if (top < 8) top = r.bottom + 8;
+    tip.style.left = left + 'px';
+    tip.style.top = top + 'px';
+  };
+  const show = (el) => {
+    const text = el.getAttribute('data-tooltip');
+    if (!text) return;
+    active = el;
+    tip.textContent = text;
+    tip.dataset.open = 'true';
+    position(el);
+  };
+  const hide = () => { active = null; tip.dataset.open = 'false'; };
+  document.addEventListener('mouseover', (e) => { const t = e.target.closest?.('[data-tooltip]'); if (t) show(t); });
+  document.addEventListener('mouseout', (e) => { if (active && !active.contains(e.relatedTarget)) hide(); });
+  document.addEventListener('focusin', (e) => { const t = e.target.closest?.('[data-tooltip]'); if (t) show(t); });
+  document.addEventListener('focusout', () => hide());
+  window.addEventListener('scroll', () => { if (active) position(active); }, true);
+})();
+</script>
+
+<script id="blog-embed-bridge">
+(() => {
+  const embedId = 'speculative-drafters';
+  const params = new URLSearchParams(window.location.search);
+  const inIframe = window.self !== window.top;
+  const setTheme = (t) => {
+    document.documentElement.dataset.theme = (t === 'dark') ? 'dark' : 'light';
+  };
+  setTheme(params.get('theme') || 'light');
+
+  const report = () => {
+    if (!inIframe) return;
+    const body = document.body;
+    const h = Math.ceil(Math.max(body.scrollHeight, body.offsetHeight));
+    if (h > 80) {
+      window.parent.postMessage({ type: 'blog-embed-height', embedId, height: h }, '*');
+    }
+  };
+
+  window.addEventListener('message', (e) => {
+    if (!e.data || typeof e.data !== 'object') return;
+    if (e.data.type === 'blog-theme') {
+      setTheme(e.data.theme);
+      setTimeout(report, 60);
+    }
+
+  });
+
+  const ro = new ResizeObserver(() => requestAnimationFrame(report));
+  ro.observe(document.body);
+  window.addEventListener('load', () => { report(); setTimeout(report, 250); });
+  document.addEventListener('click', () => setTimeout(report, 80));
+  document.addEventListener('toggle', () => setTimeout(report, 80), true);
+  report();
+})();
+</script>
+
+</body>
+</html>

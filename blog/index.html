@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Blog | Ning Zhang (张宁)</title>
+  <meta name="description" content="Ning Zhang's personal blog and technical notes on LLM strategy, model architecture, inference efficiency, and embodied AI.">
+  <meta name="theme-color" content="#f8f7f3">
+  <link rel="canonical" href="https://johnning2333.github.io/blog/">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="blog.css">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('nz-theme');
+        if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="page">
+    <header class="topbar">
+      <a class="wordmark" href="../" aria-label="Ning Zhang home">NZ<span>.</span></a>
+      <nav aria-label="Main navigation">
+        <a href="../#research">Research</a>
+        <a href="./" class="active" aria-current="page">Blog</a>
+        <a href="../#publications">Publications</a>
+        <a href="../#experience">Experience</a>
+      </nav>
+      <div class="topbar-actions">
+        <a class="github" href="https://github.com/johnning2333">GitHub <span aria-hidden="true">↗</span></a>
+        <button class="theme-toggle" type="button" data-theme-toggle aria-label="Toggle color theme" title="Toggle light / dark theme">☾</button>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="blog-hero">
+        <p class="eyebrow"><span class="dot" aria-hidden="true"></span> WRITING &amp; THOUGHTS</p>
+        <h1>Blog <span lang="zh">随笔与思考</span></h1>
+        <p class="blog-hero-lead">
+          记录关于大模型架构、推理效率、具身智能与技术选择的深度笔记。Notes on LLM architecture, inference efficiency, embodied intelligence, and engineering trade-offs.
+        </p>
+        <div class="blog-filter-bar" role="group" aria-label="Filter posts by topic">
+          <button class="filter-pill is-active" type="button" data-filter-tag="all" aria-pressed="true">All (1)</button>
+          <button class="filter-pill" type="button" data-filter-tag="LLM Strategy" aria-pressed="false">LLM Strategy</button>
+          <button class="filter-pill" type="button" data-filter-tag="Inference Efficiency" aria-pressed="false">Inference Efficiency</button>
+          <button class="filter-pill" type="button" data-filter-tag="Architecture" aria-pressed="false">Architecture</button>
+          <button class="filter-pill" type="button" data-filter-tag="DeepSeek" aria-pressed="false">DeepSeek</button>
+        </div>
+      </section>
+
+      <section class="blog-archive-list" aria-label="Blog posts">
+        <p class="archive-status" data-archive-status>Showing 1 post</p>
+
+        <article class="blog-card" data-post-tags="DeepSeek,LLM Strategy,Inference Efficiency,Architecture">
+          <div class="blog-meta-col">
+            <span class="blog-meta-date">2026-09-17</span>
+            <span class="blog-meta-read">~20 min · 11k 字</span>
+            <span class="blog-badge">Deep Dive</span>
+          </div>
+          <div>
+            <h2 class="blog-card-title">
+              <a href="deepseek-flash-strategy/">DeepSeek Flash 系列 — 读懂 DeepSeek 的战略选择</a>
+            </h2>
+            <p class="blog-card-deck">
+              从 2026 年 7 月 31 日的性价比竞争切入，拆解 DeepSeek 为什么把效率放在第一位，以及 MoE、Engram、FP4、MLA → DSA → CSA/HCA → CSA2、DSpark 与 CED 这套技术组合如何将推理成本持续压低。
+            </p>
+            <div class="blog-card-highlights">
+              <span>4 个章节 + 30 条原始文献</span>
+              <span>22 张架构与演化配图（支持点击放大）</span>
+              <span>3 组可交互 HTML5 演示图谱</span>
+            </div>
+            <div class="blog-tags">
+              <span class="blog-tag">DeepSeek</span>
+              <span class="blog-tag">LLM Strategy</span>
+              <span class="blog-tag">Inference Efficiency</span>
+              <span class="blog-tag">Architecture</span>
+            </div>
+            <div class="blog-item-links">
+              <a class="primary-link" href="deepseek-flash-strategy/">阅读全文 <span aria-hidden="true">→</span></a>
+              <a href="https://github.com/johnning2333/deepseek-sharing">GitHub 原稿仓库 <span aria-hidden="true">↗</span></a>
+            </div>
+          </div>
+        </article>
+
+        <!--
+          新增文章模板（复制下面这段 <article> 并填入新文章目录即可）：
+          <article class="blog-card" data-post-tags="Topic1,Topic2">
+            <div class="blog-meta-col">
+              <span class="blog-meta-date">YYYY-MM-DD</span>
+              <span class="blog-meta-read">~10 min</span>
+              <span class="blog-badge">Note</span>
+            </div>
+            <div>
+              <h2 class="blog-card-title"><a href="your-post-slug/">文章标题</a></h2>
+              <p class="blog-card-deck">一两句简介。</p>
+              <div class="blog-tags"><span class="blog-tag">Topic1</span></div>
+              <div class="blog-item-links"><a class="primary-link" href="your-post-slug/">阅读全文 →</a></div>
+            </div>
+          </article>
+        -->
+
+        <p class="blog-archive-empty" data-archive-empty hidden>该分类下暂时没有文章。</p>
+      </section>
+    </main>
+
+    <footer>
+      <span>Ning Zhang <span lang="zh">/ 张宁</span></span>
+      <span>Updated December 2026</span>
+      <a href="../">Home</a>
+      <a href="https://github.com/johnning2333">GitHub <span aria-hidden="true">↗</span></a>
+    </footer>
+  </div>
+  <script src="blog.js" defer></script>
+</body>
+</html>
