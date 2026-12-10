@@ -6,7 +6,7 @@ This is a static HTML, CSS, and vanilla JavaScript site with no build step and n
 
 ## Structure
 
-- `index.html` & `style.css` — Academic homepage (research interests, featured blog posts, publications, experience, education, honors).
+- `index.html` & `style.css` — Academic homepage (research interests, featured blog posts, publications, experience, and education).
 - `blog/index.html` — Dedicated blog index with topic filtering.
 - `blog/blog.css` & `blog/blog.js` — Shared reading layout, table of contents scroll-spy, image lightbox, light/dark theme toggle, and interactive embed bridge.
 - `blog/<post-slug>/index.html` — Individual blog posts, alongside post-specific `assets/` and optional `embeds/`.

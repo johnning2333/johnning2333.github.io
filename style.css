@@ -593,30 +593,6 @@ a.section-aside {
   border-radius: 2px;
 }
 
-.honors ul {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-
-.honors li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 18px;
-  margin-top: 12px;
-  font-size: 13px;
-}
-
-.honors li strong {
-  font-weight: 550;
-}
-
-.honors li span {
-  color: var(--muted, #626c6e);
-  font-size: 12px;
-}
-
 footer {
   border-top: 1px solid var(--line, #d9ded7);
   padding: 25px 0 35px;
@@ -793,14 +769,6 @@ footer > span:first-child span {
   }
   .timeline h3 {
     font-size: 15px;
-  }
-  .honors li {
-    display: block;
-    margin-top: 20px;
-  }
-  .honors li span {
-    display: block;
-    margin-top: 4px;
   }
   footer {
     gap: 15px;
