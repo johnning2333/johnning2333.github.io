@@ -407,6 +407,82 @@
   margin-bottom: 0;
 }
 
+.prose li ul,
+.prose li ol {
+  margin: 8px 0 4px;
+  padding-left: 20px;
+}
+
+.prose li li {
+  margin-bottom: 6px;
+}
+
+.prose blockquote {
+  margin: 24px 0 28px;
+  padding: 18px 22px;
+  background: var(--surface, #fdfcf9);
+  border: 1px solid var(--line, #d9ded7);
+  border-left: 3px solid var(--accent, #1c645d);
+  border-radius: 4px;
+  color: var(--subtle, #4d5d5e);
+}
+
+.prose blockquote p {
+  margin: 0 0 10px;
+  font-size: 15px;
+  line-height: 1.8;
+}
+
+.prose blockquote p:first-child {
+  font-family: Georgia, "Times New Roman", "Songti SC", "Noto Serif SC", serif;
+  font-size: 16px;
+  color: var(--text, #222e31);
+}
+
+.prose blockquote p:last-child {
+  margin-bottom: 0;
+  font-size: 13px;
+  color: var(--muted, #626c6e);
+}
+
+.callout ul {
+  margin: 10px 0 0;
+  padding-left: 20px;
+}
+
+.callout li {
+  margin-bottom: 6px;
+}
+
+.callout li:last-child {
+  margin-bottom: 0;
+}
+
+.prose td p {
+  margin: 0 0 6px;
+}
+
+.prose td p:last-child {
+  margin-bottom: 0;
+}
+
+.prose td ul {
+  margin: 0;
+  padding-left: 16px;
+}
+
+.prose td li {
+  margin: 0 0 5px;
+}
+
+.prose td li:last-child {
+  margin-bottom: 0;
+}
+
+.prose table.wide-matrix {
+  min-width: 780px;
+}
+
 .prose code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.88em;

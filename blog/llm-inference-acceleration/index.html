@@ -1,0 +1,823 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>大模型推理加速：从架构、推理、训练到部署系统的全景演进 | Ning Zhang</title>
+  <meta name="description" content="全景梳理 2026 年大模型推理加速四大主线：线性与稀疏 Attention、投机解码与 4-bit 量化、QAT 与训推一致、PD 分离与 FreeToken/MFlashKV 跨级调度，以及国内七大一线团队整机路线横向对照。">
+  <meta name="theme-color" content="#f8f7f3">
+  <link rel="canonical" href="https://johnning2333.github.io/blog/llm-inference-acceleration/">
+  <link rel="stylesheet" href="../../style.css">
+  <link rel="stylesheet" href="../blog.css">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <meta property="og:title" content="大模型推理加速">
+  <meta property="og:description" content="从模型架构、推理执行、训练配合到计算与存储部署系统，拆解国内一线团队的推理加速路线与四大组合范式，含 22 张架构与实测图解。">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://johnning2333.github.io/blog/llm-inference-acceleration/">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('nz-theme');
+        if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <div class="reading-progress" aria-hidden="true"></div>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <div class="page article-page">
+    <header class="topbar">
+      <a class="wordmark" href="../../" aria-label="Ning Zhang home">NZ<span>.</span></a>
+      <nav aria-label="Main navigation">
+        <a href="../../#research">Research</a>
+        <a href="../" class="active">Blog</a>
+        <a href="../../#publications">Publications</a>
+        <a href="../../#experience">Experience</a>
+      </nav>
+      <div class="topbar-actions">
+        <a class="github" href="https://github.com/johnning2333">GitHub <span aria-hidden="true">↗</span></a>
+        <button class="theme-toggle" type="button" data-theme-toggle aria-label="Toggle color theme" title="Toggle light / dark theme">☾</button>
+      </div>
+    </header>
+
+    <main id="main">
+      <header class="article-header">
+        <a class="breadcrumb" href="../">← 返回 Blog 列表</a>
+        <div class="article-kicker">
+          <span class="blog-badge">Deep Dive</span>
+          <span>2026-12-10</span>
+          <span>约 10,647 字 · 阅读约 19 分钟</span>
+        </div>
+        <h1 class="article-title">大模型推理加速</h1>
+        <p class="article-subtitle">
+          从张忠谋的“跑步机生意”切入，把视角从 DeepSeek 放大到整个行业：按模型架构、推理执行、训练配合、部署系统四条主线拆解 2026 年推理加速演进，并横向对照国内七大一线团队的整机路线与四大组合范式。
+        </p>
+        <div class="blog-tags">
+          <span class="blog-tag">Inference Efficiency</span>
+          <span class="blog-tag">Architecture</span>
+          <span class="blog-tag">LLM Strategy</span>
+          <span class="blog-tag">Systems</span>
+        </div>
+        <div class="article-header-meta">
+          <span>作者：张宁（Ning Zhang）</span>
+          <span>22 张架构与实测图解（点击可放大）· 3 张核心对照表</span>
+          <a href="../deepseek-flash-strategy/">前篇：DeepSeek Flash 系列 →</a>
+        </div>
+      </header>
+
+      <div class="article-shell">
+        <article class="prose">
+          <details class="toc-mobile">
+            <summary>文章目录</summary>
+            <ul class="toc-list" style="margin-top:12px;">
+              <li><a class="toc-h2" href="#opening">开篇漫谈</a></li>
+<li><a class="toc-h2" href="#overview">背景与讨论主线</a></li>
+<li><a class="toc-h2" href="#part-1-architecture">一、模型架构：长上下文下历史记忆怎么存、怎么读</a></li>
+<li><a class="toc-h3" href="#sec-4">问题定义与演进</a></li>
+<li><a class="toc-h3" href="#sec-5">流派一：线性 Attention（写时压缩进定长 State）</a></li>
+<li><a class="toc-h3" href="#sec-6">流派二：稀疏 Attention（保留可寻址 KV，读时选 Top-K）</a></li>
+<li><a class="toc-h4" href="#sec-7">方向一：静态滑窗 SWA（上图 ①）</a></li>
+<li><a class="toc-h4" href="#sec-8">方向二：动态块 / Token 稀疏（上图 ② ③，代表：MiniMax M3 MSA、DeepSeek V3.2 DSA、Step 5）</a></li>
+<li><a class="toc-h4" href="#sec-9">方向三：1M 下的压缩复用与硬件对齐（上图 ④，代表：DeepSeek V4.1 CSA2、MiniMax M4 MSA2）</a></li>
+<li><a class="toc-h4" href="#sec-10">稀疏路线的权衡与适用场景</a></li>
+<li><a class="toc-h3" href="#sec-11">流派对比与衡量指标</a></li>
+<li><a class="toc-h2" href="#part-2-inference">二、推理：不改模型上限，减少显存读写搬运与串行等待</a></li>
+<li><a class="toc-h3" href="#sec-13">问题定义与演进</a></li>
+<li><a class="toc-h3" href="#sec-14">方向一：投机解码（用空闲算力换串行步数）</a></li>
+<li><a class="toc-h4" href="#sec-15">阶段一：特征级自回归与原生多头（EAGLE-3 / MTP）</a></li>
+<li><a class="toc-h4" href="#sec-16">阶段二：并行草稿（DFlash）</a></li>
+<li><a class="toc-h4" href="#sec-17">阶段三：顺序修正 + 置信度动态验证（DSpark）</a></li>
+<li><a class="toc-h4" href="#sec-18">投机解码的权衡与适用场景</a></li>
+<li><a class="toc-h3" href="#sec-19">方向二：低精度量化（缩小权重与 KV 搬运体积）</a></li>
+<li><a class="toc-h4" href="#sec-20">Blackwell 原生 4-bit（MXFP4 / NVFP4）与 4-bit KV Cache</a></li>
+<li><a class="toc-h4" href="#sec-21">量化的权衡与适用场景</a></li>
+<li><a class="toc-h3" href="#sec-22">衡量指标</a></li>
+<li><a class="toc-h2" href="#part-3-training">三、训练：把推理期事后修补做不到的能力提前训进模型</a></li>
+<li><a class="toc-h3" href="#sec-24">问题定义与演进</a></li>
+<li><a class="toc-h3" href="#sec-25">方向一：低精度与训推一致（从跨引擎 / FP8 到 4-bit）</a></li>
+<li><a class="toc-h3" href="#sec-26">方向二：把推理加速结构原生训进权重</a></li>
+<li><a class="toc-h3" href="#sec-27">应用的权衡</a></li>
+<li><a class="toc-h2" href="#part-4-system">四、部署系统：调配异构计算单元、多级存储与互联带宽</a></li>
+<li><a class="toc-h3" href="#sec-29">问题定义与演进</a></li>
+<li><a class="toc-h3" href="#sec-30">第一层：显存内与集群级调度底座（显存不溢出也要做）</a></li>
+<li><a class="toc-h3" href="#sec-31">第二层：异构计算分流与跨级存储配合（触及显存容量或成本上限时）</a></li>
+<li><a class="toc-h4" href="#sec-32">端侧代表：FreeToken（GPU + CPU 异构计算分流 + 显存 / 内存配合）</a></li>
+<li><a class="toc-h4" href="#sec-33">云端代表：MFlashKV（GPU 直驱 SSD + 解放远端 CPU + 模型前瞻配合）</a></li>
+<li><a class="toc-h3" href="#sec-34">权衡与衡量指标</a></li>
+<li><a class="toc-h2" href="#part-5-landscape">五、国内一线团队路线横向对照与主流组合范式</a></li>
+<li><a class="toc-h2" href="#extension">引申</a></li>
+<li><a class="toc-h2" href="#references">参考资料与延伸阅读</a></li>
+            </ul>
+          </details>
+
+<blockquote>
+  <p>Morris Chang: You can&#x27;t stand still. I think this business is still like a treadmill that speeds up all the time. If you can&#x27;t keep up, you&#x27;ll fall off the treadmill. It&#x27;s a treadmill that speeds up all the time and you will fall off the treadmill if you can&#x27;t keep up. So that&#x27;s Moore&#x27;s Law, also, by the way. Moore&#x27;s Law is just a relentless task master.</p>
+  <p>出自 2007 年黄仁勋和张忠谋的对谈</p>
+  <p><a href="https://www.bilibili.com/video/BV1jC4y1B7D1/?spm_id_from=333.337.search-card.all.click" target="_blank" rel="noopener">视频链接</a>｜<a href="https://archive.computerhistory.org/resources/access/text/2012/05/102658254-05-01-acc.pdf#page=14" target="_blank" rel="noopener">文字链接</a></p>
+</blockquote>
+
+<h2 id="opening">开篇漫谈<a class="heading-anchor" href="#opening" aria-label="Link to section">#</a></h2>
+
+<p>不知道大家有没有一种感受，大模型行业虽然诞生于互联网语料，但其特点（高研发投入、重资产运营和赢家通吃）更像先进制造业。半导体行业过去 60 年都被摩尔定律所鞭策，正如张忠谋所说「这是一个持续加速的跑步机生意，谁不大幅投入拼命向前，谁就永远摔出跑步机了」；现在的大模型行业都被 Scaling Law 所鞭策，连续几代模型的失利，就意味着永远出局，前期的投入再也不可能拿回来。</p>
+
+<figure class="article-figure">
+  <img src="assets/fig-01.webp" alt="这是Our World in Data发布的展示摩尔定律的统计图表，核心内容直观印证摩尔定律的定义：微芯片上的晶体管数量约每两年翻一番。图表的纵轴为对数刻度的晶体管数量，范围从1000到1000亿，横轴为微芯片首次推出的年份，覆盖1971年至2021年的区间。分布的蓝色数据点标注了对应年份不同代表性芯片的名称，数据点整体沿斜向的增长趋势线排布，清晰呈现数十年间微芯片晶体管数量的指数级增长态势，直观体现这一规律对计算技术进步的支撑作用。" width="2200" height="1628" loading="lazy" decoding="async">
+  <figcaption>摩尔定律</figcaption>
+</figure>
+
+<figure class="article-figure">
+  <img src="assets/fig-02.png" alt="这是两张并列展示大模型预训练损失随时间变化的折线图，左图对应Anthropic的预训练损失变化走势，右图对应OpenAI的相关走势。左图以红色标记区分不同类型的模型，标注出Claude1、Claude3 Opus、3.5 Sonnet等多款Anthropic模型，可见其预训练损失随时间推移持续下降。右图用浅灰色标记区分不同类型的模型，标注出GPT-3.5、GPT-4、GPT-4.5等多款OpenAI模型，同样呈现出预训练损失随发布或迭代时间逐步降低的趋势，直观印证了Scaling Law下大模型迭代过程中预训练损失不断优化的特征。" width="1776" height="686" loading="lazy" decoding="async">
+  <figcaption>Scaling Law（Anthropic 公布的历代模型预训练 Loss 变化图）</figcaption>
+</figure>
+
+<p>所以我们如果沿着这样的行业特点去推演的话，大模型行业一定是一个赢家通吃，逐步淘汰落后产能/制程的行业。但现在国内还有十几家从预训练开始自己做通用大模型的团队（Qwen、Seed、Kimi、Z.AI、MiniMax、Step、MiMo、DeepSeek、Hunyuan、LongCat、Ernie、Ling 等），因此我们可以大胆推测每年每家几百亿的支出肯定会把这里列的公司赶下牌桌。</p>
+
+<aside class="callout">
+  <p><span class="callout-icon" aria-hidden="true">🏃</span><strong>灵魂发问：</strong></p>
+  <ul>
+<li><strong>长期来看，如果最终缩圈到三家，你觉得会是哪三家？</strong>
+<ul>
+<li>我觉得是 DeepSeek、Seed、Kimi / Z.AI / Hunyuan 竞争最后一家</li>
+</ul></li>
+<li><strong>活下来的三家模型应该具备什么特质</strong><strong>/</strong><strong>选择哪些路线才能够决定正确？</strong></li>
+</ul>
+</aside>
+
+<h2 id="overview">背景与讨论主线<a class="heading-anchor" href="#overview" aria-label="Link to section">#</a></h2>
+
+<p>9 月份的分享里，我详细回顾了 DeepSeek Flash 系列在效率优化上的动作（<a href="../deepseek-flash-strategy/">《DeepSeek Flash 系列 — 读懂 DeepSeek 的战略选择》</a>），当时也下了一个判断：<strong><em>“我觉得 2026 年最重要的模型是 DeepSeek Flash 模型”</em></strong>。从 9 月份之后的 OpenRouter 调用榜单看，DeepSeek 系列基本连续 30 多周排在调用量首位，其中两个模型合计超过了前十名里其余模型的总和，这个判断至少在市场受欢迎程度上是成立的。</p>
+
+<figure class="article-figure">
+  <img src="assets/fig-03.png" alt="这张图呈现了OpenRouter平台的大模型调用相关数据，由上下两部分组成。上方是OpenRouter平台模型周使用量堆叠面积图，统计周期为2025年12月8日至2026年11月前后，纵轴对应使用量规模，可见大模型整体调用量随时间快速攀升，右侧标注的2026年11月21日数据显示，DeepSeek V4.1 Flash 1017的周使用量达72T，位居首位。下方是当月OpenRouter热门大模型的LLM排行榜，DeepSeek系列两款模型位列榜单前两位，印证了文档中“DeepSeek系列连续多周占据OpenRouter调用量首位”的相关结论。" width="1345" height="964" loading="lazy" decoding="async">
+  <figcaption>OpenRouter 平台大模型周调用量与热门榜（DeepSeek 系列连续多周位居首位）。</figcaption>
+</figure>
+
+<p>上次分享的核心观点是：DeepSeek 的成功很大程度来自对效率（前期专注训练效率，后期专注推理效率）的持续投入。不过那篇主要围绕 DeepSeek 一家的方案展开。今天把视角放大到整个行业，看看一线团队在推理加速上分别押了什么路线、做了哪些取舍，再横向对比各家的整机组合与尚未定论的分歧，最后借这些规律反推我们自己的模型架构和 Agent 架构设计。</p>
+
+<p>推理加速做的所有事，本质都是在<strong>有限的计算能力（GPU/NPU 与 CPU）、多级存储容量（显存、主机内存、SSD）以及</strong><strong>不同速率的</strong><strong>互联带宽</strong>下，尽量压低每个 token 的生成延迟和成本，同时不掉长上下文和复杂推理的效果。这些问题基本跟着使用场景一路演进：从单轮短问答，到长上下文与长思考链，再到多轮 Agent 和大规模 RL，下面按模型架构、推理、训练、部署系统四个部分依次展开：</p>
+
+<div class="table-wrap"><table><thead><tr><th><p>章节</p></th><th><p>主要解决的核心问题</p></th><th><p>常见路线</p></th><th><p>核心衡量指标</p></th></tr></thead><tbody><tr><td><p><strong>模型架构</strong></p></td><td><p>长上下文下历史记忆怎么存、怎么读</p></td><td><ul>
+<li>线性 Attention</li>
+<li>稀疏 Attention</li>
+</ul></td><td><p>长程多针与多跳掉点、每 token KV 体积、实测算力利用率、推理框架兼容成本</p></td></tr><tr><td><p><strong>推理</strong></p></td><td><p>不改模型能力上限，减少显存读写搬运和串行等待</p></td><td><ul>
+<li>投机解码</li>
+<li>低精度量化</li>
+</ul></td><td><p>每轮有效推进长度、均摊时延、高并发拐点曲线、复杂推理任务掉点</p></td></tr><tr><td><p><strong>训练</strong></p></td><td><p>把推理期事后修补做不到的能力提前训进模型</p></td><td><ul>
+<li>低精度与训推一致</li>
+<li>推理结构原生训练</li>
+<li>精简输出与蒸馏</li>
+</ul></td><td><p>部署态真实掉点、训推 Logprob 偏差、RL 稳定性、端到端输出 token 与耗时缩减</p></td></tr><tr><td><p><strong>部署系统</strong></p></td><td><p>合理调配不同计算单元（GPU/NPU、CPU、网卡）与多级存储（显存、主机内存、SSD）及互联带宽，提高硬件利用率并隐藏数据搬运耗时</p></td><td><ul>
+<li>PD 分离与缓存调度</li>
+<li>GPU-CPU 异构分流（FreeToken）</li>
+<li>跨级存储直沉（MFlashKV）</li>
+</ul></td><td><p>多轮尾部 TTFT、TPOT 限制下的总吞吐与单位成本、I/O 等待占比、最差层命中率</p></td></tr></tbody></table></div>
+
+<h2 id="part-1-architecture">一、模型架构：长上下文下历史记忆怎么存、怎么读<a class="heading-anchor" href="#part-1-architecture" aria-label="Link to section">#</a></h2>
+
+<h3 id="sec-4">问题定义与演进<a class="heading-anchor" href="#sec-4" aria-label="Link to section">#</a></h3>
+
+<ul>
+<li><strong>现象与核心问题</strong>：过去两年 FFN 基本统一到了细粒度 MoE，路线分叉集中在 Attention。上下文拉到 128K—1M 或进入多轮 Agent 后，Full Attention 同时遇到两个瓶颈：KV Cache 随长度线性膨胀占满显存（卡死并发），以及 Decode 每吐一个 token 都要把全部历史 KV 重读一遍（带宽打满、矩阵算力空等）。</li>
+<li><strong>问题如何随使用演进</strong>
+<ul>
+<li><strong>4K → 128K（先撑长）</strong>：主要解决 Prefill 二次计算太慢和单条长请求 OOM。</li>
+<li><strong>128K → 1M（再记准）</strong>：短题（MMLU）看不出差距，但一测多针定位（RULER）、相似多轮复述（MRCR）和跨段多跳推理，早期压缩方案明显掉分。</li>
+<li><strong>高并发与 RL（上生产）</strong>：1M 长度下稀疏索引器自身扫描开始变贵；部分理论计算量更少的稀疏结构因为填不满 GPU 矩阵计算单元反而更慢；且 Attention 选型直接牵动 Prefix Cache、投机解码和 RL 训推一致。</li>
+</ul></li>
+</ul>
+
+<p>面对这几个连在一起的问题，行业按处理历史的时机分成<strong>写时压缩（线性）</strong>和<strong>读时选择（稀疏）</strong>两条主路（系统对照参考 <a href="https://weiziyang.wiki/posts/model-architecture/llm-attention-architecture-linear-vs-sparse" target="_blank" rel="noopener">Ziyang 这篇长文</a>），各代表工作的演进与边界见下图：</p>
+
+<figure class="article-figure">
+  <img src="assets/fig-04.webp" alt="这张图展示了大模型Attention架构的演进路线，分为线性Attention、稀疏Attention两大分支，标注了标量衰减、精细擦写+混合、滑窗/动态稀疏、压缩复用+硬件对齐四个核心步骤。左侧明确各步骤的问题与对应解法，比如标量衰减针对KV留存膨胀问题，通过去掉原位置KV、按衰减率定State实现；右侧标注各步骤的当前进展与后续边界，比如精细擦写+混合仅验证可行，未实现额外收益，还在底部汇总了从线性到稀疏的完整技术演进脉络。" width="2200" height="1467" loading="lazy" decoding="async">
+  <figcaption>Attention 路线演进总览：左侧按写时压缩与读时选择分两条主线，右侧标出每一代留给下一步的工程与精度边界。</figcaption>
+</figure>
+
+<h3 id="sec-5">流派一：线性 Attention（写时压缩进定长 State）<a class="heading-anchor" href="#sec-5" aria-label="Link to section">#</a></h3>
+
+<ul>
+<li><strong>核心机制</strong>：新 token 进来直接并入一块固定大小的矩阵状态（State）；生成时只读这份定长状态，显存占用和单步读取量不再随长度增长。</li>
+<li><strong>代表做法与演进</strong>：早期纯标量衰减（MiniMax-01 / M1 的 Lightning Attention）只按系数衰减旧状态、不会主动擦除无关信息，长文多跳和精确复制掉点明显，MiniMax M2 一度退回 Full Attention。近两年靠三处改动重新跑进旗舰规模，以 Qwen3-Next / Qwen3.5（3:1 Gated DeltaNet）与 Kimi K3（3:1 KDA，做到 2.8T 总参、1M 上下文）为代表：</li>
+</ul>
+
+<figure class="article-figure">
+  <img src="assets/fig-05.png" alt="Qwen3-Next 3:1 混合架构示意图：左图为 3 层线性层配 1 层全局层的排布，右图展开线性层（Gated Delta Rule）与全局层内部结构。" width="2204" height="2348" loading="lazy" decoding="async">
+  <figcaption>Qwen3-Next 3:1 混合架构示意图：左图为 3 层线性层配 1 层全局层的排布，右图展开线性层（Gated Delta Rule）与全局层内部结构。</figcaption>
+</figure>
+
+<ul>
+<li><strong>结合上图看关键改动</strong>
+<ul>
+<li><strong>改写入规则（右下 </strong><strong><code>Gated Delta Rule</code></strong><strong>）</strong>：输入经短卷积和 L2 归一化后，用 <code>α</code> 控制旧记忆衰减、用 <code>β</code> 控制新写入步长，先擦掉旧冲突值再写入新键值；Kimi K3 的 KDA 进一步把衰减系数细化到通道级。</li>
+<li><strong>加大 State + 3:1 混合分工（左侧 </strong><strong><code>3×</code></strong><strong> 配 </strong><strong><code>1×</code></strong><strong>）</strong>：每 3 层线性层配 1 层全局 Attention（右上 <code>Gated Attention</code>，Kimi K3 用 MLA），线性层管近期连贯与位置感，全局层负责长程精确寻址；两类层末尾都加 Output Gate 控制信息流。</li>
+</ul></li>
+<li><strong>权衡与适用场景</strong>
+<ul>
+<li><strong>适合</strong>：从零预训练、明确面向 128K—1M 超长上下文且希望解码显存平稳的新模型。</li>
+<li><strong>代价</strong>：State 原地覆盖更新，不能像 KV Cache 按 token 随意截断，Prefix Cache 复用和投机解码失败回滚都要单独做快照或重放；短上下文下定长 State 并不省显存，通常到 128K 以上优势才拉开。</li>
+</ul></li>
+</ul>
+
+<h3 id="sec-6">流派二：稀疏 Attention（保留可寻址 KV，读时选 Top-K）<a class="heading-anchor" href="#sec-6" aria-label="Link to section">#</a></h3>
+
+<ul>
+<li><strong>核心机制</strong>：保留可寻址的历史 KV（或先做轻度压缩），每次生成只对局部窗口或索引挑出的 Top-K 块 / token 计算主注意力。四代稀疏演进在 Attention Mask 上的直观差异见下图：</li>
+</ul>
+
+<figure class="article-figure">
+  <img src="assets/fig-06.webp" alt="这张图展示了稀疏Attention的四代演进，对比了四代稀疏Attention Mask的差异：横轴为历史Key位置，纵轴为当前Query，黄色为固定局部窗口，深绿为动态选中参与计算的位置。四代分别是静态稀疏SWA（对应步骤①）、2025年2月起的动态Block（对应步骤②）、2025年9月起的动态Token（对应步骤③），以及2026年起的压缩+选择（对应步骤④），不同代的粒度、适用的模型及计算特点各有区别，分别对应静态窗口、按Block打分、按Token打分、压缩条目合并的不同处理逻辑。" width="2200" height="893" loading="lazy" decoding="async">
+  <figcaption>四代稀疏 Attention Mask 对比：横轴为历史 Key 位置、纵轴为当前 Query，黄色为固定局部窗口，深绿为动态选中参与计算的位置。</figcaption>
+</figure>
+
+<h4 id="sec-7">方向一：静态滑窗 SWA（上图 ①）<a class="heading-anchor" href="#sec-7" aria-label="Link to section">#</a></h4>
+
+<ul>
+<li><strong>做法</strong>：不设索引器，每个 Query 只看紧邻自己的固定长度窗口（图中黄色对角带），每步读写恒为窗口宽度 <code>O(w)</code>，Step 3.5、MiMo-V2-Flash 均用于局部层。</li>
+<li><strong>权衡</strong>：最兼容投机解码和多卡并行，但窗口之外完全不可见，必须靠全局层承接远程依赖。</li>
+</ul>
+
+<h4 id="sec-8">方向二：动态块 / Token 稀疏（上图 ② ③，代表：MiniMax M3 MSA、DeepSeek V3.2 DSA、Step 5）<a class="heading-anchor" href="#sec-8" aria-label="Link to section">#</a></h4>
+
+<ul>
+<li><strong>做法</strong>：保留完整历史 KV，先跑轻量索引器按 Query 动态挑出相关性最高的 Top-K 块（MSA / Step 5）或单个 token（DSA），再把选中项送入主注意力。以 MiniMax M3 的 MSA 为例，具体数据流见下图：</li>
+</ul>
+
+<figure class="article-figure">
+  <img src="assets/fig-07.png" alt="MiniMax M3 MSA 动态块稀疏示意图：左半为双分支结构（绿色 Index 分支选块驱动蓝色主注意力），右半为不同 Query Group 各自选中的稀疏块掩码。" width="1666" height="768" loading="lazy" decoding="async">
+  <figcaption>MiniMax M3 MSA 动态块稀疏示意图：左半为双分支结构（绿色 Index 分支选块驱动蓝色主注意力），右半为不同 Query Group 各自选中的稀疏块掩码。</figcaption>
+</figure>
+
+<ul>
+<li><strong>结合上图看关键点</strong>：隐藏状态同时送入两条支路，左边绿色支路用低维 <code>Q_idx / K_idx</code> 打分并做 Block Max Pooling 拿到 Top-K 块号，右边直接只取这几个 <code>Top-K KV Block</code> 做主注意力；右半边可以看到不同 Query Group 会按需挑出不同的历史块（并固定保留对角线局部块）。</li>
+<li><strong>最大现实优势</strong>：支持从已有 Dense / GQA 权重平滑续训改造且几乎无损（GLM-5 和 DeepSeek V3.2 均已验证，而续训去改 SWA 或线性层容易掉长文检索分）。</li>
+</ul>
+
+<h4 id="sec-9">方向三：1M 下的压缩复用与硬件对齐（上图 ④，代表：DeepSeek V4.1 CSA2、MiniMax M4 MSA2）<a class="heading-anchor" href="#sec-9" aria-label="Link to section">#</a></h4>
+
+<p>上下文拉到 1M 后，只“少读”还不够，全量历史 KV 占显存、索引扫描变贵、且小块稀疏容易填不满 GPU 矩阵计算单元。两家头部方案分别从<strong>跨层复用</strong>和<strong>硬件对齐</strong>破局：</p>
+
+<figure class="article-figure">
+  <img src="assets/fig-08.png" alt="这张图展示了DeepSeek-V4.1 CSA2的三种跨层共享KV的运行模式，对应文本说明里标注的绿、黄、红三类不同运算标识。从左到右分别是Full Mode、Reindex Mode、Reuse Mode。其中Full Mode里用绿色高亮标识出本层计算的Main KV、Indexer K、Indexer Q模块；Reindex Mode里用黄色高亮标识跨层复用的Main KV、Indexer K模块，绿色仅保留本层计算的Indexer Q模块；Reuse Mode则用黄色高亮跨层复用的Main KV，用浅橙色高亮直接复用上层的Top-K Indices模块，完全省去本层对应的Top-K Indices生成环节。" width="1655" height="555" loading="lazy" decoding="async">
+  <figcaption>DeepSeek-V4.1 CSA2 三种跨层共享模式：绿色为本层计算，黄色为跨层复用 KV 与索引 K，红色为直接复用上层 Top-K 选择。</figcaption>
+</figure>
+
+<ul>
+<li><strong>DeepSeek V4.1 CSA2（上图）</strong>：把“共享缓存内容”和“共享选择结果”拆成三种模式——Full 层算出主 KV、索引 K 和 Top-K；Reindex 层直接复用主 KV 和索引 K，只用本层索引 Q 重选；Reuse 层连 Top-K 选择都沿用，不再跑索引器。配合分层候选池和 FP4 主 KV，把每 token 全局 KV 压低了一个数量级。</li>
+</ul>
+
+<figure class="article-figure">
+  <img src="assets/fig-09.png" alt="MiniMax M4 MSA2 架构示意图：左为提前 2 层触发索引，中为 Softmax Pool 压缩索引键并取最大分，右为宽头共享 KV 的 MQA 主分支。" width="1400" height="649" loading="lazy" decoding="async">
+  <figcaption>MiniMax M4 MSA2 架构示意图：左为提前 2 层触发索引，中为 Softmax Pool 压缩索引键并取最大分，右为宽头共享 KV 的 MQA 主分支。</figcaption>
+</figure>
+
+<ul>
+<li><strong>MiniMax M4 MSA2（上图）</strong>：针对“理论少算但矩阵单元吃不满”和“1M 索引扫描反超主路径”两个硬件痛点做了三处重构——右半主分支改用 <strong>128 个 Q 头共享 1 组 256 维 KV</strong>（且同一向量同时充当 K 和 V），单次读取 KV 被 128 个头复用、大幅抬高算术强度；中间索引分支用可学习 <strong>Softmax Pool</strong> 把每 4 个索引键压成 1 个再存 FP4，索引体积缩小 14.2 倍且彻底去掉耗时的 softmax 指数计算；左半直接从 <code>n-2</code> 层提前喂隐状态给第 <code>n</code> 层索引器，把选块和取数移出关键路径，最终 FP8 Decode 实测吞吐做到前代 MSA 的 8 倍、KV 体积降 4 倍。</li>
+</ul>
+
+<h4 id="sec-10">稀疏路线的权衡与适用场景<a class="heading-anchor" href="#sec-10" aria-label="Link to section">#</a></h4>
+
+<ul>
+<li><strong>适合</strong>：基于已有旗舰权重续训改造、对长文精确复制与多跳检索要求极高，或打算将稀疏块与底层存储页对齐的路线。</li>
+<li><strong>代价</strong>：存在漏选风险（常需调大 k 换回精度）；多卡 Context Parallel 跨卡通信偏重；RL 阶段 Top-K 边界翻转也会带来训推不一致问题。</li>
+</ul>
+
+<h3 id="sec-11">流派对比与衡量指标<a class="heading-anchor" href="#sec-11" aria-label="Link to section">#</a></h3>
+
+<div class="table-wrap"><table><thead><tr><th><p>对比维度</p></th><th><p>线性 Attention（Hybrid）</p></th><th><p>稀疏 Attention</p></th></tr></thead><tbody><tr><td><p>历史处理方式</p></td><td><p>写时压进定长 State</p></td><td><p>保留可寻址 KV，读时按 Query 选 Top-K</p></td></tr><tr><td><p>精度短板</p></td><td><p>State 容量上限，精确复制和多跳吃亏</p></td><td><p>漏选关键块，需靠增大 Top-K 补回</p></td></tr><tr><td><p>已有模型改造</p></td><td><p>从零训更稳，续训改造易掉检索分</p></td><td><p>续训改造友好，可平滑接原有权重</p></td></tr><tr><td><p>推理框架隐性成本</p></td><td><p>Prefix Cache 难截断、投机解码需状态回滚</p></td><td><p>多卡并行通信重、1M 下索引扫描变贵</p></td></tr><tr><td><p>代表落地</p></td><td><p>Qwen3.5、Kimi K3、GLM-5.3-Flash</p></td><td><p>DeepSeek V4/V4.1、MiniMax M3/M4、Step 5</p></td></tr></tbody></table></div>
+
+<ul>
+<li><strong>混合分工现状</strong>：行业很少单押一条路，普遍采用约 3:1 的局部层配全局层混排——局部层（SWA 或线性）管近期连贯和位置感，全局层管按内容精确寻址。256K 以内全局层用 Full 就够；拉到 1M 且面向长轨迹 Agent，连全局层也开始稀疏化（如 GLM-5.3-Flash 的 3 KDA + 1 DSA）。</li>
+<li><strong>衡量指标</strong>（短题通用分、单针大海捞针和纯理论 FLOPs 降幅都容易失真，实际重点看四项）
+<ul>
+<li>128K—1M 下的长程检索与多跳保真度（RULER、MRCR、GraphWalks、RepoQA）；</li>
+<li>每 token 实际占用的全局 KV 或 State 字节数（决定同显存并发上限）；</li>
+<li>Prefill / Decode 实测有效 TFLOP/s，以及相对 Full Attention 跑出优势的长度拐点；</li>
+<li>推理框架兼容成本（Prefix Cache 命中率、投机解码状态回滚开销、RL 稳定性）。</li>
+</ul></li>
+</ul>
+
+<h2 id="part-2-inference">二、推理：不改模型上限，减少显存读写搬运与串行等待<a class="heading-anchor" href="#part-2-inference" aria-label="Link to section">#</a></h2>
+
+<h3 id="sec-13">问题定义与演进<a class="heading-anchor" href="#sec-13" aria-label="Link to section">#</a></h3>
+
+<ul>
+<li><strong>现象与核心问题</strong>：模型结构定型后，Decode 阶段受限于显存读取带宽（每吐 1 个 token 都要重搬激活权重和历史 KV，矩阵算力大部分时间空等）和自回归逐字串行依赖，直接表现为吐字慢、并发一多成本降不下来。</li>
+<li><strong>问题如何随使用演进</strong>
+<ul>
+<li><strong>单用户低延迟 → 长思考链与高并发</strong>：早期只在 batch=1 追求吐字快；推理模型动辄输出上万思考 token 且并发拉高后，固定长度投机验证会把 Decode 推成算力受限，高并发反而变慢，15W+ 大词表下的草稿输出头延迟也跟着暴露。</li>
+<li><strong>权重量化 → 全链路 4-bit</strong>：FP8 普及后，万亿 MoE 和百万上下文把显存与带宽压力继续压向 4-bit，需要同时解决异常大值、新硬件原生算力和 KV Cache 压缩。</li>
+</ul></li>
+</ul>
+
+<p>沿着减少串行轮次和缩小单次搬运体积两条物理路径，行业集中在<strong>投机解码</strong>和<strong>低精度量化</strong>上推进，主要路线与演进关系见下图：</p>
+
+<figure class="article-figure">
+  <img src="assets/fig-10.webp" alt="这张图是大模型推理侧的加速路线总览，主题为“推理侧加速路线：投机解码与低精度量化”。图中分为上下两大板块，上半部分的投机解码板块对应减少串行步数的优化方向，依次标注了带序号的四项核心路线：01特征/原生草稿、02并行草稿→动态验证；下半部分的低精度量化板块对应缩减权重与KV搬运体积的优化方向，依次标注了03默认底座/存量卡、04原生4-bit与KV量化。每个子项都标注了对应解决的行业痛点、主流落地算法以及技术演进链路，完整呈现了两条优化路径的技术发展脉络。" width="2200" height="1467" loading="lazy" decoding="async">
+  <figcaption>推理侧加速路线总览：上半部分减少串行步数，下半部分缩减权重与 KV 搬运体积。</figcaption>
+</figure>
+
+<h3 id="sec-14">方向一：投机解码（用空闲算力换串行步数）<a class="heading-anchor" href="#sec-14" aria-label="Link to section">#</a></h3>
+
+<ul>
+<li><strong>核心机制</strong>：极轻量的草稿模块先猜多个 token，大模型一次前向并行验证，靠拒绝采样保证输出分布严格无损。</li>
+</ul>
+
+<h4 id="sec-15">阶段一：特征级自回归与原生多头（EAGLE-3 / MTP）<a class="heading-anchor" href="#sec-15" aria-label="Link to section">#</a></h4>
+
+<figure class="article-figure">
+  <img src="assets/fig-11.png" alt="EAGLE-3 草稿流水线示意图：左为冻结主干抽出低、中、高层特征 l, m, h 融合为 g，右为轻量草稿层按 ①→②→③ 逐步生成候选。" width="728" height="1055" loading="lazy" decoding="async">
+  <figcaption>EAGLE-3 草稿流水线示意图：左为冻结主干抽出低、中、高层特征 <code>l, m, h</code> 融合为 <code>g</code>，右为轻量草稿层按 ①→②→③ 逐步生成候选。</figcaption>
+</figure>
+
+<ul>
+<li><strong>结合上图看做法与遗留瓶颈</strong>：相比外挂独立小模型，EAGLE-3 直接抽主干低、中、高层特征拼在一起过一层全连接压缩后喂给极轻的草稿层（MTP 则是把预测头直接训进主干），省掉独立小模型运维且接受率更高。但看图右侧 ①→②→③ 能清楚看到，草稿自己还是要一步步串行吐出 <code>do → it → ...</code>，起草步数一长仍会拖慢每轮耗时。</li>
+</ul>
+
+<h4 id="sec-16">阶段二：并行草稿（DFlash）<a class="heading-anchor" href="#sec-16" aria-label="Link to section">#</a></h4>
+
+<figure class="article-figure">
+  <img src="assets/fig-12.png" alt="这是一张DFlash块扩散并行草稿的技术流程示意图，用于阐释大模型投机解码里的并行草稿实现逻辑。图中以不同色块区分三类元素：浅蓝色代表主干融合特征、橙色代表目标解码Token、绿色代表并行预测的Mask Token，直观对应文档标注的元素定义。流程从输入语句“Diffusion is good”启动，先经Target Model和Target Embedding处理，主干融合特征直接注入KV Cache，多个Mask Token一次性进入Draft Layer1的双向注意力模块完成并行前向计算，后续依次经过多层Draft Layer，最终由Target LM Head输出完成投机解码，清晰呈现了该方案拍平草稿等待时间的核心逻辑。" width="1901" height="765" loading="lazy" decoding="async">
+  <figcaption>DFlash 块扩散并行草稿示意图：蓝色为主干融合特征（直接注入草稿 KV Cache），绿色为一次前向并行预测的 Mask Token。</figcaption>
+</figure>
+
+<ul>
+<li><strong>结合上图看做法与遗留瓶颈</strong>：把草稿改成轻量块扩散网络，主干特征直接作为 KV 注入草稿层，右侧把多个 <code>&lt;mask&gt;</code> 放进一次双向注意力前向，同时吐出一整块候选，拍平草稿等待时间（SGLang Spec V2 上对 Qwen3.5-397B 单并发代码吞吐达基线 4.3 倍、超原生 MTP 1.5 倍）。但各位置并行猜容易出现前后衔接不连贯，且高并发下验证整块容易浪费算力。</li>
+</ul>
+
+<h4 id="sec-17">阶段三：顺序修正 + 置信度动态验证（DSpark）<a class="heading-anchor" href="#sec-17" aria-label="Link to section">#</a></h4>
+
+<figure class="article-figure">
+  <img src="assets/fig-13.png" alt="这是DSpark半自回归草稿与动态调度示意图，对应投机解码阶段的顺序修正与置信度动态验证环节。图中标注的三个步骤依次呈现相关逻辑：步骤1为目标模型接收输入的A、B、C；步骤2包含Parallel Block并行生成Logits，Sequential Block补齐相邻token的顺序依赖，Hardware-Aware Prefix Scheduler依据置信度C1至C4，将高置信前缀E、F、G保留，低置信的H裁去；步骤3为目标模型验证修正后的内容，仅保留E、F，淘汰错误的G，进入下一轮推理。" width="1655" height="975" loading="lazy" decoding="async">
+  <figcaption>DSpark 半自回归草稿与动态调度示意图：① 目标模型出特征 → ② Parallel Block 并行出 logits、Sequential Block 补顺序依赖、Prefix Scheduler 按置信度裁切 → ③ 目标模型验证。</figcaption>
+</figure>
+
+<ul>
+<li><strong>结合上图看做法</strong>：在 ② 中先用 Parallel Block 并行出基础 logits，再接一个极轻的 Sequential Block 补齐相邻 token 衔接；随后 Hardware-Aware Prefix Scheduler 根据置信度 <code>C1..C4</code> 和当前系统负载，直接留住高置信前缀 <code>E, F, G</code>、裁掉低置信尾巴 <code>H</code>，最后只把裁好的变长前缀送去 ③ 验证。这样才把投机解码带进了高并发生产环境（DeepSeek V4/V4.1、Kimi K3/K3.1 均已落地）。</li>
+</ul>
+
+<h4 id="sec-18">投机解码的权衡与适用场景<a class="heading-anchor" href="#sec-18" aria-label="Link to section">#</a></h4>
+
+<ul>
+<li><strong>适合</strong>：代码生成、JSON 工具调用、固定格式协议和低中并发延迟敏感业务，以及能配合 DSpark 变长调度的高并发场景。</li>
+<li><strong>代价</strong>：高度依赖输出可预测性，开放创意写作收益有限；15W+ 大词表下草稿头常需配高频小词表映射减延迟；搭配 Linear Attention 需单独算清 State 回滚开销。</li>
+</ul>
+
+<h3 id="sec-19">方向二：低精度量化（缩小权重与 KV 搬运体积）<a class="heading-anchor" href="#sec-19" aria-label="Link to section">#</a></h3>
+
+<ul>
+<li><strong>核心机制</strong>：把权重、激活和 KV Cache 从 16 bit 压到 8 bit 或 4 bit，同时缓解显存容量和带宽搬运。</li>
+<li><strong>硬件分层路线</strong>
+<ul>
+<li><strong>FP8 默认底座</strong>：Hopper 以来借助细粒度分组缩放，权重、激活和 KV 基本无损，体积直接减半。</li>
+<li><strong>存量显卡 INT4 W4A16</strong>：只压权重、激活保 BF16，借助成熟 Marlin 算子把 Decode 权重搬运砍到 1/4（计算前需先反量化回 16-bit）。</li>
+</ul></li>
+</ul>
+
+<h4 id="sec-20">Blackwell 原生 4-bit（MXFP4 / NVFP4）与 4-bit KV Cache<a class="heading-anchor" href="#sec-20" aria-label="Link to section">#</a></h4>
+
+<p>为什么 4-bit 过去精度一压就崩、到 NVFP4 却能贴近 FP8？看下面两张原图就能一眼明白：</p>
+
+<figure class="article-figure">
+  <img src="assets/fig-14.png" alt="这是与低精度量化相关的NVFP4分块缩放布局示意图，对应内容是Blackwell架构原生的4-bit量化相关技术说明。图中上方展示了具体的量化规则：16个连续的FP4元素划为一个块，即NVFP4 block，会按照块内最大绝对值（Block amax）配置1个黄色的FP8缩放因子，图中示例的缩放因子数值为28。图的下方为对应的数据结构展示，包含左侧的Metadata（元数据）区域和右侧的Tensor Data（张量数据）区域，体现了NVFP4量化后的数据布局形式，直观呈现了4-bit量化时缩小搬运体积的具体方式。" width="1092" height="824" loading="lazy" decoding="async">
+  <figcaption>NVFP4 分块缩放布局示意图：每 16 个连续 FP4 元素划为一块，按块内最大绝对值（Block amax）配 1 个黄色 FP8 缩放因子。</figcaption>
+</figure>
+
+<figure class="article-figure">
+  <img src="assets/fig-15.png" alt="MXFP4 与 NVFP4 量化还原精度对照：同一组全精度输入经 MXFP4（2 的幂次缩放）与 NVFP4（小数缩放）量化后的还原结果对比。" width="735" height="317" loading="lazy" decoding="async">
+  <figcaption>MXFP4 与 NVFP4 量化还原精度对照：同一组全精度输入经 MXFP4（2 的幂次缩放）与 NVFP4（小数缩放）量化后的还原结果对比。</figcaption>
+</figure>
+
+<ul>
+<li><strong>结合两张图看关键机制</strong>：第一张图说明 NVFP4 把缩放粒度压到 <strong>16 个数一小块</strong>（MXFP4 是 32 个数），块内出现异常大值只会影响这 16 个数、不会把整行小值压成零；第二张图说明 NVFP4 的缩放因子本身用带小数的 FP8（E4M3），不像 MXFP4 只能取 2 的整数次幂（E8M0），因此 <code>-3.54 / 10.1</code> 能还原到 <code>-3.50 / 10.5</code> 而不是粗略跳到 <code>-4.0 / 12.0</code>。配合 Blackwell 原生 4-bit Tensor Core，较 BF16 显存降约 3.5 倍、吞吐超 2 倍、精度贴近 FP8；DeepSeek V4.1 与 SGLang/NVIDIA 也已将这套细分组 4-bit 推进到主 KV Cache（局部滑窗仍留 FP8）。</li>
+</ul>
+
+<h4 id="sec-21">量化的权衡与适用场景<a class="heading-anchor" href="#sec-21" aria-label="Link to section">#</a></h4>
+
+<ul>
+<li><strong>适合</strong>：存量 Hopper 卡优先 FP8 或 W4A16；Blackwell 集群优先原生 NVFP4 / MXFP4 及 4-bit 主 KV。</li>
+<li><strong>代价</strong>：位宽减半不等于速度翻倍，需扣除缩放因子元数据、反量化开销以及当前是否处于带宽受限区；压到 4-bit 后事后量化（PTQ）在强推理模型和 MoE 上掉点明显，单靠推理端已压不动。</li>
+</ul>
+
+<h3 id="sec-22">衡量指标<a class="heading-anchor" href="#sec-22" aria-label="Link to section">#</a></h3>
+
+<ul>
+<li><strong>投机解码</strong>（单步接受率容易因截短草稿虚高，实际重点看三项）
+<ul>
+<li>每轮平均有效推进长度（接受数 + 1）；</li>
+<li>每有效 token 均摊时延（兼顾草稿和验证耗时）；</li>
+<li>不同并发 Batch 下的 TPS / TPOT 拐点曲线，确认高并发不会反慢。</li>
+</ul></li>
+<li><strong>低精度量化</strong>（纯位宽倍数和静态 PPL 容易失真，实际重点看三项）
+<ul>
+<li>数学、代码与长链条推理相对 FP8 / BF16 的真实掉点（工程常见红线 1%–2% 以内）；</li>
+<li>扣除缩放元数据后的实测显存压缩比与并发增量；</li>
+<li>端到端 TPOT 与吞吐 / 成本。</li>
+</ul></li>
+</ul>
+
+<h2 id="part-3-training">三、训练：把推理期事后修补做不到的能力提前训进模型<a class="heading-anchor" href="#part-3-training" aria-label="Link to section">#</a></h2>
+
+<h3 id="sec-24">问题定义与演进<a class="heading-anchor" href="#sec-24" aria-label="Link to section">#</a></h3>
+
+<ul>
+<li><strong>现象与核心问题</strong>：过去“高精度训完模型，上线后再交给推理团队做量化、预取和加速”的分工已经不够用。推理优化撞到的三类硬瓶颈，单靠推理期代码都修不回来：
+<ul>
+<li><strong>数值与引擎偏差</strong>：即便在 BF16 或 FP8 下，训练引擎（Megatron）与推理引擎（vLLM/SGLang）因算子实现和累加顺序不同，同一套参数也会算出不同的概率；叠加 MoE 离散专家选择，长思考链和大规模 RL 会把微小偏差持续放大导致崩盘。压到 4-bit 后，事后 PTQ 更是直接掉分救不回。</li>
+<li><strong>推理期黑盒硬猜不准</strong>：推理端如果不知道模型下一层要读哪些历史块、或者外挂不熟悉主干分布的小草稿模型，选块漏选率和草稿拒绝率都居高不下。</li>
+<li><strong>有效信息密度低</strong>：思考链动辄输出上万字废话拉爆端到端延迟；多轮 Agent 上线强行截断旧上下文又会造成训练与部署分布错位。</li>
+</ul></li>
+</ul>
+
+<p>围绕把这些推理依赖的能力提前训进模型，行业形成<strong>低精度与训推一致、推理结构原生训练、精简输出与在线蒸馏</strong>三条并行主线，全景见下图：</p>
+
+<figure class="article-figure">
+  <img src="assets/fig-16.webp" alt="这张图是大模型训练侧加速路线的总览，展示了三条并行的技术主线，对应文档中提及的低精度与训推一致、推理结构原生训练、精简输出与在线蒸馏。每条主线都明确了所解决的问题与对应的训练做法，其中低精度与训推一条线，针对FFPB索引雪崩、原精度排列级QAT成对对齐问题，通过算法搭配修正实现训练与推理对齐、结果无偏移；推理结构原生训练一条线，针对推理重复率高问题，通过头与草头特征联合训练解决；精简输出与在线蒸馏一条线，针对思考链冗长、 token冗余问题，通过压进输入、减少token总量实现模型加速。三条主线最终整合为低精度与训推一致、推理结构原生训练、精简输出与蒸馏的完整技术路线。" width="2200" height="1467" loading="lazy" decoding="async">
+  <figcaption>训练侧加速路线总览：从低精度对齐、推理结构原生训练到精简输出与蒸馏，把事后修补做不到的效率能力前置进训练。</figcaption>
+</figure>
+
+<h3 id="sec-25">方向一：低精度与训推一致（从跨引擎 / FP8 到 4-bit）<a class="heading-anchor" href="#sec-25" aria-label="Link to section">#</a></h3>
+
+<ul>
+<li><strong>问题根源不止 4-bit</strong>：即使训练和推理都跑高精度，两套独立引擎的 kernel 差异就足以翻转 MoE 路由——Qwen 在 48 层 Qwen3-30B-A3B 上实测，每次更新后约 10% 的激活专家会发生变化；Ring-1T 也证明单步概率偏差会沿长序列几何级数放大。当 4-bit 为了把近 1T 模型塞进单机跑 RL 采样而进入链路后，训推对齐成了训练能否稳住的生死线。</li>
+<li><strong>流派甲：算法层容错修正（承认偏差存在，在训练损失里过滤或截断）</strong>
+<ul>
+<li><strong>代表做法</strong>：TIS 截断重要性比值上界；IcePop / KPop / DIS / HisPO 在损失里对偏差过大的 token 或轨迹做双侧掩码置零；Qwen GSPO 则把优化粒度提到序列级，用长度归一化的序列比值对单 token 似然脱敏，从而绕过 MoE 路由回放。</li>
+<li><strong>取舍</strong>：改动轻、不挑硬件，但底层数值差依然存在（Ring-1T 坦承算法修正不是终点），阈值设得不好容易丢掉有效梯度或引入偏差。</li>
+</ul></li>
+<li><strong>流派乙：训练与部署主动对齐（从源头消除偏差，当前最务实落地为 QAT）</strong></li>
+</ul>
+
+<figure class="article-figure">
+  <img src="assets/fig-17.webp" alt="INT4 QAT RL 端到端流水线示意图：完整展示 Phase 1 训练伪量化、Phase 2 权重转换与 Phase 3 W4A16 采样回流。" width="2200" height="733" loading="lazy" decoding="async">
+  <figcaption>INT4 QAT RL 端到端流水线示意图：完整展示 Phase 1 训练伪量化、Phase 2 权重转换与 Phase 3 W4A16 采样回流。</figcaption>
+</figure>
+
+<ul>
+<li><strong>结合上图看后训练 / RL 接入 QAT 的三阶段流程</strong>（代表：Kimi K2 Thinking、DeepSeek V4/V4.1、SGLang INT4 QAT RL）：Phase 1 训练端保存 BF16 主权重稳住梯度更新，前向过 Fake Quantization（先量化到 INT4 再反量化）主动注入舍入误差，反向借直通估计（STE）绕过不可导操作更新主权重；Phase 2 导出真 INT4 权重；Phase 3 推理端直接跑 <code>INT4_W × BF16_A</code> 生成 RL 经验送回 Phase 1。靠这套流程，近 1T 模型能塞进单机 H200 跑采样，直接省掉跨机通信。</li>
+<li><strong>为什么训练伪量化与推理真量化必须成对开启（实测证据见下图）</strong></li>
+</ul>
+
+<figure class="article-figure">
+  <img src="assets/fig-18.png" alt="这是Qwen3-235B-A22B RL训推偏差实测曲线图，用于直观佐证训练伪量化与推理真量化必须成对开启的实测结论。图中横轴代表训练步数，纵轴代表训练端与推理端对同一批采样token重算出的Logprob绝对偏差，数值越低代表训推一致性越好。图中用三种不同颜色的折线分别呈现三组实验的偏差变化：红色实线对应BF16-BF16(TP/EP=8)方案，绿色实线对应BF16-INT4(TP/EP=8)方案，二者的偏差整体维持在0.035至0.048的较低区间；蓝色虚线对应BF16-FP8(TP/EP=8)方案，偏差整体处于0.049至0.066的较高区间，清晰展现不同量化组合下的训推偏差差异。" width="1800" height="1200" loading="lazy" decoding="async">
+  <figcaption>Qwen3-235B-A22B RL 训推偏差实测曲线：横轴为训练步数，纵轴为训练端与推理端对同一批采样 token 重算出的 Logprob 绝对偏差（越低越一致）。</figcaption>
+</figure>
+
+<ul>
+<li><strong>结合上图看结论</strong>：成对对齐的 <code>BF16-INT4</code>（绿线）与全高精度 <code>BF16-BF16</code>（红线）几乎重合在 ~0.04，而未对齐的 <code>BF16-FP8</code>（蓝线）偏差明显抬升并剧烈抖动。社区消融同样证实：只开训练伪量化不压推理，或只压推理不开 QAT，都会拉大概率偏差。</li>
+<li><strong>进一步走向原生 4-bit 预训练与逐位对齐 RL</strong>：NVIDIA 在 12B 模型、10T token 上验证了 NVFP4 原生预训练（随机 Hadamard 变换打散异常大值 + 权重 2D 与激活 / 梯度 1D 分块缩放 + 梯度随机舍入 + 约 15% 敏感层保高精度），loss 与下游表现追平 FP8；DeepSeek V4.1 和 Miles / LMSYS 则在 RL 端跑通逐位一致量化与 FP32 LM Head 校正，并配合路由回放（R3 / 拼接式重放）或算法掩码两层叠加。</li>
+</ul>
+
+<h3 id="sec-26">方向二：把推理加速结构原生训进权重<a class="heading-anchor" href="#sec-26" aria-label="Link to section">#</a></h3>
+
+<ul>
+<li><strong>稀疏索引与 2 层前瞻原生训练</strong>
+<ul>
+<li>DSA（DeepSeek V3.2）和 MSA（MiniMax M3）通过轻量续训即可把稠密或 GQA 模型平滑改成稀疏注意力；</li>
+<li>MiniMax M4（MSA2 / MFlashKV）更进一步，在训练期就让第 <code>n-2</code> 层的隐状态喂给第 <code>n</code> 层索引器并把 4-bit Softmax Pool 索引一起训进去——这样推理期提前拿到的块号就是第 <code>n</code> 层最终实际要用的块，彻底消灭黑盒猜错和补读停顿。</li>
+</ul></li>
+<li><strong>原生多头与草稿特征对齐</strong>
+<ul>
+<li>MTP 直接在预训练与后训练长进主干权重，省掉独立小模型；EAGLE-3、DFlash 与 DSpark 的草稿模块则基于主干中间层特征联合对齐训练，才换来高接受率与高并发下的置信度裁切能力。</li>
+</ul></li>
+</ul>
+
+<h3 id="sec-27">应用的权衡<a class="heading-anchor" href="#sec-27" aria-label="Link to section">#</a></h3>
+
+<ul>
+<li><strong>适用取舍</strong>：已有存量模型优先补 QAT + 稀疏续训 + OPD 蒸馏；从零立项的下一代旗舰则需在预训练与后训练阶段同步规划原生 4-bit、2 层前瞻、原生草稿头和压缩 RL。</li>
+</ul>
+
+<h2 id="part-4-system">四、部署系统：调配异构计算单元、多级存储与互联带宽<a class="heading-anchor" href="#part-4-system" aria-label="Link to section">#</a></h2>
+
+<h3 id="sec-29">问题定义与演进<a class="heading-anchor" href="#sec-29" aria-label="Link to section">#</a></h3>
+
+<p>部署系统面对的不是单一的“显存够不够”，而是<strong>计算单元</strong>和<strong>存储层级</strong>两条绑在一起的物理现实：</p>
+
+<ul>
+<li><strong>计算侧（谁来算）</strong>：GPU / NPU 并行矩阵算力强，适合 Prefill 和高频热计算；CPU 并行算力弱但直连大容量主机内存，在互联带宽搬不动数据时可以就地算冷路径；网卡和存储控制器则适合接管高频小块数据搬运，避免拖垮 CPU。</li>
+<li><strong>存储与互联侧（数据放哪、怎么搬）</strong>：不管数据中心显卡的 HBM、消费级和工作站显卡的 GDDR、端侧统一内存还是国产卡架构，数据都分布在<strong>近计算显存（快、贵、容量小）→ 主机内存 DRAM（中速、中价、容量大）→ 本地或远端 NVMe SSD（慢、便宜、按 4 KiB 页读写）</strong>这三级层级上，层间受 NVLink、PCIe、RDMA / UDMA 等传输带宽限制。</li>
+</ul>
+
+<p>整条系统演进其实围绕同一个核心调度问题展开：<strong>什么时候把数据搬给强算力（GPU）算，什么时候反过来让离数据最近的 CPU 就地算，什么时候绕开 CPU 把慢速存储读取藏进计算间隙</strong>。全景见下图：</p>
+
+<figure class="article-figure">
+  <img src="assets/fig-19.webp" alt="这张图是大模型推理加速的部署系统路线全景图，主题为调配异构计算单元、多级存储与互联带宽，分三个编号步骤逐层展开。序号01对应显存内与集群调度模块，标注出偏置算力、Decode等任务的调度问题与分片预取等解决方法，核心高亮框突出Prefet Cache、Decode专用卡的关键调度逻辑。序号02为端侧GPU+CPU异构分流模块，明确显存容量不足的问题，呈现主机内存、GPU运行空间、就近热点的分流路径，关联RTX 5090的实测性能数据。序号03是云端GPU直驱SSD模块，介绍KV缓存超限场景下的GPU直驱方案，标注各层存储的带宽指标，末尾总结三大模块从基础底座到端侧分流、云端远驱CPU的演进逻辑。" width="2200" height="1467" loading="lazy" decoding="async">
+  <figcaption>部署系统路线总览：显存内与 PD 分离调度是基础底座，跨级卸载则走向端侧 GPU-CPU 异构分流与云端 GPU 直驱 4 KiB SSD。</figcaption>
+</figure>
+
+<h3 id="sec-30">第一层：显存内与集群级调度底座（显存不溢出也要做）<a class="heading-anchor" href="#sec-30" aria-label="Link to section">#</a></h3>
+
+<p>即使单机或多机显存完全装得下模型与 KV，调度做不好一样算力空等、延迟抖动：</p>
+
+<ul>
+<li><strong>显存分页与多轮前缀复用</strong>：Continuous Batching（动态组批）+ PagedAttention（按页管理 KV 减少碎片）+ Prefix Cache（Radix Tree 复用多轮相同系统提示与历史前缀，多轮 Agent 输入输出比常达 100:1，命中与否首包延迟直接差一个数量级）。</li>
+<li><strong>PD 分离（Prefill 与 Decode 分池部署）</strong>：Prefill 是计算密集型、决定首包延迟 TTFT；Decode 是显存带宽密集型、决定吐字间隔 TPOT。混在同一批卡上跑，一条长输入 Prefill 就会把在线吐字卡住；拆成独立卡池后，两端可以分别选最优并行度、独立扩缩，甚至<strong>混配不同规格显卡</strong>（高算力卡跑 Prefill、高带宽大显存卡跑 Decode）。</li>
+<li><strong>多卡通信与计算重叠</strong>：MoE 的 Expert Parallel（All-to-All）、Tensor Parallel 和 Context Parallel 普遍采用双缓冲微批流水，把跨卡通信尽量藏进矩阵计算时间里。</li>
+</ul>
+
+<h3 id="sec-31">第二层：异构计算分流与跨级存储配合（触及显存容量或成本上限时）<a class="heading-anchor" href="#sec-31" aria-label="Link to section">#</a></h3>
+
+<p>2026 年两个典型场景直接撞上显存容量或采购成本上限：端侧消费级显卡算得动大 MoE 的激活参数（如 284B 只激活 13B）但显存放不下总专家池；云端千级并发、单会话百万 token 的长轨迹 Agent，全存数据中心显存（约 $220/GB）或主机 DRAM（$10–34/GB）装不下也买不起。</p>
+
+<p>跨级调度走过三代演进：<strong>静态按层切分</strong>（传统 llama.cpp 遇上 MoE 动态路由缺失率近 90%，双通道内存堵死）→ <strong>黑盒预取与 DRAM 缓存</strong>（KTransformers / HiCache / Janus 在推理期硬猜下一层要读什么，Janus 在 MiniMax-M4 平均猜漏 12%–18%、最差层漏超一半，Agent 改上下文击穿缓存让尾部 TTFT 飙到数分钟，高频 4 KiB 随机读还会打爆远端 CPU）→ <strong>让计算单元、存储层级、模型与 Agent 互相配合</strong>。端侧的 FreeToken 和云端的 MFlashKV 是 2026 下半年最具代表性的两个案例：</p>
+
+<h4 id="sec-32">端侧代表：FreeToken（GPU + CPU 异构计算分流 + 显存 / 内存配合）<a class="heading-anchor" href="#sec-32" aria-label="Link to section">#</a></h4>
+
+<figure class="article-figure">
+  <img src="assets/fig-20.png" alt="这是FreeToken端侧MoE推理的总览示意图，对应其GPU+CPU异构计算分流、显存与内存协同的核心设计。图的上半部分为Prefill阶段，标注1号步骤，展示全层双缓冲机制，以及在特殊语义锚点设置状态检查点的逻辑。图的中下部为Decode阶段，标注2号步骤，先展示GPU侧全局LRU缓存命中8/12专家的复用逻辑，剩余4/12未命中的专家则通过带宽测算按规则分流：先经PCIe传输到CPU侧完成计算，再将结果回传合并，实现推理效率的优化。" width="1533" height="992" loading="lazy" decoding="async">
+  <figcaption>FreeToken 端侧 MoE 推理总览图：上半展示 Prefill 双缓冲与语义边界 checkpoint，下半展示 Decode 命中全局 LRU 与未命中专家的 GPU-CPU 按带宽分流。</figcaption>
+</figure>
+
+<ul>
+<li><strong>结合上图看三组核心设计</strong>
+<ul>
+<li><strong>Prefill 双缓冲 + 语义锚点快照（图上半 ①）</strong>：左半边在 GPU 算 <code>layer l</code> 时 PCIe 后台直接搬 <code>layer l+1</code> 整层专家，把搬运藏进计算；右半边专门在 <code>&lt;think&gt;</code>、<code>&lt;/tool_call&gt;</code>、<code>&lt;/tool_output&gt;</code> 这些 Agent 清理历史必经的边界打黄色三角形 checkpoint，当旧工具输出被删掉后，Hybrid 模型的 Linear State 直接从最近存活的锚点恢复，只需重算 <code>new suffix</code>。</li>
+<li><strong>Decode 全局 LRU + GPU/CPU 按带宽动态分流（图下半 ②）</strong>：以图中 12 个路由专家为例，靠相邻步路由局部性 8 个直接命中 GPU 全局 LRU；剩下 4 个缺失专家（<code>m=4</code>）不硬全搬上 GPU，而是按实测 PCIe 与主机内存带宽比（图中约 <code>1:4</code>）动态拆开——1 个（<code>E31</code>）走 PCIe 搬上 GPU 算并顺带热缓存，另外 3 个（<code>E40, E56, E62</code>）直接留在主机内存里由 CPU 就地算完，再与 GPU 结果精确合并，无任何精度近似。这就是<strong>“数据搬不动时，把计算移向离数据最近的 CPU”</strong>的典型做法。</li>
+<li><strong>弹性显存重划</strong>：主机内存保存全量专家真源，GPU 显存（消费级 GDDR 等）只影响快慢不影响正确性，运行时可免重启、免重载动态调整专家缓存与 KV Cache 比例。</li>
+</ul></li>
+<li><strong>实测结果</strong>
+<ul>
+<li>单张 RTX 5090（GDDR7）跑 284B DeepSeek-V4-Flash 稳在 22–25 tok/s（较最强基线快 1.5–1.9 倍），多轮 Agent 最差首包延迟压在 44 秒内（传统本地引擎尾部常达 180–900 秒）；</li>
+<li>8GB RTX 4060 笔记本以近 40 tok/s 跑 35B MoE，单张 RTX PRO 6000 可跑 753B GLM-5.2。</li>
+</ul></li>
+</ul>
+
+<h4 id="sec-33">云端代表：MFlashKV（GPU 直驱 SSD + 解放远端 CPU + 模型前瞻配合）<a class="heading-anchor" href="#sec-33" aria-label="Link to section">#</a></h4>
+
+<figure class="article-figure">
+  <img src="assets/fig-21.png" alt="这是MFlashKV单层8步读路径示意图，对应展示云端大模型推理中GPU直驱SSD的完整数据读取流程。图中用编号①到⑧按顺序标注全流程步骤：①从第l-2层的Attention模块将隐状态送入Indexer ℓ，②由Indexer算出Top-k KV块ID并传入MFlashKV缓存规划器，③经GPU直驱I/O引擎发起KV读请求，④、⑤通过网卡以RDMA方式将请求发送至远端解耦SSD池，⑥在SSD侧完成对应KV数据的读取与暂存，⑦将4KiB页数据回传至GPU的预留槽位，⑧最终将有效KV数据送达第ℓ层的Attention模块。该图直观呈现了GPU直驱RDMA绕过远端CPU、实现零等待计算的完整流水线逻辑。" width="1528" height="445" loading="lazy" decoding="async">
+  <figcaption>MFlashKV 单层 8 步读路径示意图：编号 ①→⑧ 展示从第 l-2 层提前选块、GPU 直驱 RDMA 读远端 NVMe SSD 到第 l 层零等待计算的完整过程。</figcaption>
+</figure>
+
+<ul>
+<li><strong>结合上图 ①→⑧ 看端到端流水线</strong>
+<ul>
+<li><strong>把 2 层前瞻训进模型（①→②）</strong>：<code>Att l-2</code> 结束后立刻把隐状态喂给训好的 <code>Indexer l</code>，提前算出第 <code>l</code> 层<strong>最终实际要用的</strong> Top-k 块（零猜错、免补读），把 <code>MoE l-2</code> 时间留给选块，整个第 <code>l-1</code> 层变成异步拉数据的预取窗口。</li>
+<li><strong>全局 LRU 规划 + GPU 直驱零 CPU 转发（③→⑦）</strong>：单卡跨层跨请求共享显存 LRU 池（并用 Prefill 选块预热），只把真正缺失的块（图中 Miss ID 4）交给 GPU-driven I/O Engine；GPU 直接通过网卡走 RDMA（或昇腾 UDMA）写远端 NVMe 提交队列和门铃，<strong>把远端 CPU 彻底摘出数据路径</strong>，直接把 4 KiB 数据拉进预留显存槽，等 <code>Att l</code>（⑧）运行时数据已就位。</li>
+</ul></li>
+</ul>
+
+<figure class="article-figure">
+  <img src="assets/fig-22.png" alt="该图为MFlashKV单块硬件对齐示意图，对应文档中云端代表内容，展示了异构计算分流与存储配合的技术逻辑。图中分为Index Branch与Main Branch KV两大分支，Index Branch驻留于高带宽内存（HBM），将FP16格式的16个索引键，通过Softmax Pool处理为FP4格式的4个池化键，实现14.2倍的压缩，最终生成Top-k IDs；Main Branch KV存储于固态硬盘（SSD），读取命中率不足时才触发读取，16个token的KV数据经处理后按4096字节对齐1个NVMe页，通过HBM槽位完成稀疏注意力计算，以此实现显存的高效利用。" width="1200" height="574" loading="lazy" decoding="async">
+  <figcaption>MFlashKV 单块硬件对齐示意图：上为 16 个索引键经 Softmax Pool 压成 4 个 FP4 键（14.2× 压缩），下为 16 token 共享 KV 恰好 4,096 字节对齐 1 个 NVMe 页。</figcaption>
+</figure>
+
+<ul>
+<li><strong>结合上图看单块 16 token = 4 KiB 如何省掉中间 DRAM 层</strong>：上半部把每块 16 个 FP16 索引键经 Softmax Pool 合并成 4 个 FP4 键，体积从 <code>4,096 B</code> 压到 <code>288 B</code>（14.2× 压缩），全量索引直接常驻显存；下半部把主分支 16 个 token × 256 维 FP8 共享 KV（前 64 维做 RoPE，后 192 维复用为 Value）精准对齐成 <strong>4,096 字节 = 1 个标准 NVMe SSD 页</strong>，每次缓存未命中严格 1 次 4 KiB 读取、零读写放大，直接用约 $1.25/GB 的 SSD 池替代昂贵的 Host DRAM。</li>
+<li><strong>实测结果</strong>
+<ul>
+<li>千级并发长会话下，全量历史放 SSD 跑出 47.6K tok/s（@ ≤20ms TPOT），高于纯显存溢出上限（38.8K，溢出后跌至 2.1K），读等待仅占 0.8%；</li>
+<li>相比黑盒预取方案 Janus，吞吐提升 1.5–1.8 倍，单 token 延迟降 48–52%。</li>
+</ul></li>
+</ul>
+
+<h3 id="sec-34">权衡与衡量指标<a class="heading-anchor" href="#sec-34" aria-label="Link to section">#</a></h3>
+
+<ul>
+<li><strong>适用取舍</strong>：在线云端常规并发先把 PD 分离、Prefix Cache 和并行通信隐藏做到极致；端侧或内存充裕但显存紧张的场景走 FreeToken 式的 GPU-CPU 带宽自适应分流；超大规模长记忆 Agent 服务若能主导模型架构与训练，可评估 MFlashKV 式的直沉 SSD 路线。</li>
+<li><strong>衡量指标</strong>（单轮平均 Decode TPS 和平均缓存命中率最容易误导，系统验收重点盯四项）
+<ul>
+<li>多轮上下文修改后的最差尾部首包延迟（Tail TTFT），直接决定 Agent 是否超时中断；</li>
+<li>目标 TPOT 红线（如 ≤20ms）下的系统有效总吞吐与单位存储成本（$/GB）；</li>
+<li>关键路径上的 I/O 等待占比，以及跨层跨请求的最差层缓存命中率；</li>
+<li>从单轮短请求切到多轮 Agent 后的吞吐保持率（FreeToken 波动 &lt;12%，传统卸载常掉超 30%）。</li>
+</ul></li>
+</ul>
+
+<h2 id="part-5-landscape">五、国内一线团队路线横向对照与主流组合范式<a class="heading-anchor" href="#part-5-landscape" aria-label="Link to section">#</a></h2>
+
+<p>把上面四层技术放回开篇提到的国内牌桌，各家并不是随机挑零件，而是围绕自身算力规模、存量模型资产和目标场景押出了截然不同的整机组合。下面按公开技术报告与博客，把 7 组代表团队放进同一张表对照：</p>
+
+<div class="table-wrap"><table class="wide-matrix"><thead><tr><th><p>团队 / 模型</p></th><th><p>Attention 架构</p></th><th><p>投机解码</p></th><th><p>量化与训练配合</p></th><th><p>计算与存储部署</p></th></tr></thead><tbody><tr><td><p>DeepSeek V4 / V4.1</p></td><td><ul>
+<li>V3.2 DSA → V4/V4.1 CSA / CSA2</li>
+<li>跨层复用 KV、索引与选择</li>
+</ul></td><td><ul>
+<li>MTP 原生多头</li>
+<li>DSpark 变长置信度验证</li>
+</ul></td><td><ul>
+<li>FP4 主 KV + 逐位一致对齐</li>
+<li>拼接式路由重放</li>
+<li>&gt;40 教师全词表 OPD + 长度控制</li>
+</ul></td><td><ul>
+<li>RL 训推共卡分时复用</li>
+<li>DSec 外置百万并发沙箱</li>
+<li>持久化状态续跑免重算</li>
+</ul></td></tr><tr><td><p>Kimi K3</p></td><td><ul>
+<li>3:1 混合（KDA 通道级衰减线性 + MLA 全局层）</li>
+<li>跑通 2.8T / 1M</li>
+</ul></td><td><ul>
+<li>落地 DSpark 并行草稿</li>
+<li>vLLM 专项优化</li>
+</ul></td><td><ul>
+<li>全程 MXFP4 / MXFP8 QAT</li>
+<li>MOPD 多专家稠密蒸馏</li>
+<li>预算式冗长控制</li>
+</ul></td><td><ul>
+<li>训推共卡 + 权重/优化器卸载 NVMe 腾 DRAM 给外部 KV 池</li>
+<li>AgentENV microVM 沙箱</li>
+</ul></td></tr><tr><td><p>Qwen3.5</p></td><td><ul>
+<li>3:1 混合（Gated DeltaNet 线性 + Gated Attention）</li>
+</ul></td><td><ul>
+<li>原生 MTP</li>
+<li>SGLang Spec V2 + DFlash（4.3× 代码加速）</li>
+</ul></td><td><ul>
+<li>GSPO 序列级 IS 绕过 MoE 路由回放</li>
+<li>联合推进 NVFP4 KV Cache</li>
+</ul></td><td><ul>
+<li>完全训推分离异步 RL</li>
+<li>百万级 Docker 可验证环境</li>
+</ul></td></tr><tr><td><p>MiniMax M4</p></td><td><ul>
+<li>M3 MSA → M4 MSA2</li>
+<li>128 Q 头共享 1 组 256 维 KV + 14.2× 索引压缩</li>
+</ul></td><td><ul>
+<li>侧重高算术强度主干与硬件对齐</li>
+</ul></td><td><ul>
+<li>2 层前瞻直接训进权重</li>
+<li>FP32 LM Head + CISPO</li>
+<li><code>r_speed</code> 速度奖励 + CM 进 RL 动作</li>
+</ul></td><td><ul>
+<li>MFlashKV 跳过 DRAM 直沉 4 KiB NVMe SSD</li>
+<li>GPU 直驱 RDMA/UDMA 绕过远端 CPU</li>
+</ul></td></tr><tr><td><p>GLM-5 / 5.2 / 5.3</p></td><td><ul>
+<li>GLM-5 续训改 DSA</li>
+<li>GLM-5.3-Flash 用 3 KDA + 1 DSA（全局层也稀疏）</li>
+</ul></td><td><ul>
+<li>兼容标准推理框架与局部稀疏栈</li>
+</ul></td><td><ul>
+<li>IcePop / DIS 双侧掩码</li>
+<li>CompactionRL 上下文压缩进 RL</li>
+<li>并行 OPD 合并 10+ 专家</li>
+</ul></td><td><ul>
+<li>slime 训推分离 + PD 分离</li>
+<li>TITO 网关保 token 级一致</li>
+</ul></td></tr><tr><td><p>Step 3.5 / Step 5</p></td><td><ul>
+<li>Step 3.5 用 SWA 混合</li>
+<li>Step 5 引入动态块稀疏</li>
+</ul></td><td><ul>
+<li>SWA 天然高兼容投机解码与并行</li>
+</ul></td><td><ul>
+<li>MIS-PO 双层掩码过滤</li>
+<li>GenRM 长度惩罚 + 专家再蒸馏</li>
+</ul></td><td><ul>
+<li>Steptron 统一训推框架 + Session-Router</li>
+<li>选择性保留思考历史控开销</li>
+</ul></td></tr><tr><td><p>MiMo-V2.6</p></td><td><ul>
+<li>MiMo-V2-Flash 采用 SWA 混合局部层</li>
+</ul></td><td><ul>
+<li>兼顾轻量 Flash 推理延迟</li>
+</ul></td><td><ul>
+<li>MXFP4 QDQ + R3 路由回放 + 四界掩码</li>
+<li>MOPD2 多教师合并</li>
+</ul></td><td><ul>
+<li>共卡异步 partial rollout</li>
+<li>本地 mock + 容器网络隔离</li>
+</ul></td></tr></tbody></table></div>
+
+<p>把这张表里的选择连成整机，行业已经浮现出 <strong>4 套主流跨层组合范式</strong>——四层优化不是孤立的，而是互相放大或互相掣肘：</p>
+
+<ul>
+<li><strong>范式 A：全稀疏跨层复用 + 原生低精度 + 全链路配合（代表：DeepSeek V4 / V4.1）</strong>
+<ul>
+<li><strong>组合逻辑</strong>：CSA2 跨层稀疏压全局 KV → FP4 主 KV 与逐位对齐稳住训推 → DSpark 变长投机吃透高并发 → 多教师 OPD 与按难度长度控制压出高性价比 Flash 模型。</li>
+<li><strong>特点</strong>：从模型结构、训练协议到推理引擎全部一体定死，把单 token 成本压到最低，但对全栈自研能力要求最高。</li>
+</ul></li>
+<li><strong>范式 B：3:1 线性混合 + QAT 对齐 + 精细显存腾挪（代表：Kimi K3、Qwen3.5）</strong>
+<ul>
+<li><strong>组合逻辑</strong>：用 3:1 KDA / GDN 控制 1M 长度下的显存与解码线性开销 → 配合 MXFP4/INT4 QAT 或 GSPO 稳住训推。</li>
+<li><strong>特点</strong>：超长上下文解码成本平缓、大尺寸已验证可行；但必须额外承担线性 State 带来的隐性工程账（Prefix Cache 截断难、投机解码需要 State 回滚快照、短上下文优势不明显）。</li>
+</ul></li>
+<li><strong>范式 C：硬件对齐稀疏 + 2 层前瞻直沉 SSD（代表：MiniMax M4）</strong>
+<ul>
+<li><strong>组合逻辑</strong>：MSA2 把头数比例设计成 128:1 喂饱矩阵计算单元 → 训练期写入 2 层前瞻和 4-bit 索引 → 部署侧 MFlashKV 让 GPU 直驱 RDMA/UDMA 读 4 KiB 对齐的 NVMe SSD，省掉昂贵 Host DRAM。</li>
+<li><strong>特点</strong>：把“算得满”和“存得便宜”在模型定义阶段就直接迁就计算单元和磁盘页规格，云端千级并发长会话成本优势突出；代价是架构与存储路径深度绑定。</li>
+</ul></li>
+<li><strong>范式 D：平滑续训稀疏 / 滑窗混合 + 优先兼容现有推理框架（代表：GLM-5/5.3、Step 3.5/5、MiMo-V2.6）</strong>
+<ul>
+<li><strong>组合逻辑</strong>：尽量保住已有旗舰权重资产（续训改 DSA/块稀疏，或用 SWA 保住投机解码与并行兼容性），再叠加 CompactionRL、多教师蒸馏和框架级 PD 分离提效。</li>
+<li><strong>特点</strong>：迁移风险低、研发周期短，适合在既有底座上快速演进，但在 1M 极端并发下仍需逐步补齐全局层稀疏化（如 GLM-5.3-Flash 走向 3 KDA + 1 DSA）。</li>
+</ul></li>
+</ul>
+
+<h2 id="extension">引申<a class="heading-anchor" href="#extension" aria-label="Link to section">#</a></h2>
+
+<blockquote>
+  <p>我们每个季度都会主动降价，即使市场并没有要求我们降低价格</p>
+  <p>张忠谋的学习曲线定价法</p>
+</blockquote>
+
+<p>回到开篇的跑步机和“最后活下来三家”的发问：在半导体先进制造里，敢每个季度主动降价不是靠烧钱补贴，而是靠制程良率和单位成本领先对手一代；在大模型行业，<strong>从模型架构、训练、推理到计算与存储部署的全链路效率，就是这份良率</strong>。谁先靠整条链路的配合把单 token 成本和延迟压低一个量级，谁才能持续主动降价、吸走最大的真实调用量（回到开篇的 OpenRouter 榜单），再用真实交互数据反哺下一代模型迭代，把跟不上的对手甩下跑步机。</p>
+
+<h2 id="references">参考资料与延伸阅读<a class="heading-anchor" href="#references" aria-label="Link to section">#</a></h2>
+
+<p><strong>行业综述与架构选型（Linear vs Sparse Attention）</strong></p>
+
+<ul>
+<li><a href="https://weiziyang.wiki/posts/model-architecture/llm-attention-architecture-linear-vs-sparse" target="_blank" rel="noopener">Ziyang Blog：大模型 Attention 架构的路线选型：Linear vs Sparse（2026.10）</a></li>
+<li><a href="https://weiziyang.wiki/posts/post-training-rl/agentic-rl-infra-technical-roadmap-overview" target="_blank" rel="noopener">Ziyang Blog：Agentic RL Infra 主流技术路线综述（2026.10）</a></li>
+<li><a href="https://huggingface.co/blog/minimax/m2-full-attention" target="_blank" rel="noopener">MiniMax Tech Blog：Why Did MiniMax M2 End Up as a Full Attention Model?</a></li>
+<li><a href="https://arxiv.org/abs/2612.07395" target="_blank" rel="noopener">MiniMax Sparse Attention 2 (MSA2) 论文（arXiv:2612.07395）</a></li>
+</ul>
+
+<p><strong>推理执行（投机解码 &amp; 低精度量化）</strong></p>
+
+<ul>
+<li><a href="https://arxiv.org/abs/2503.01840" target="_blank" rel="noopener">EAGLE-3 论文（arXiv:2503.01840）</a></li>
+<li><a href="https://www.lmsys.org/blog/2026-06-15-next-generation-speculative-decoding-dflash-v2" target="_blank" rel="noopener">LMSYS：The Next Generation of Speculative Decoding: DFlash and Spec V2（2026.06）</a></li>
+<li><a href="https://www.lmsys.org/blog/2026-07-06-dspark-sglang" target="_blank" rel="noopener">LMSYS：DSpark in SGLang: Confidence-Driven, Variable-Length Verification（2026.07）</a></li>
+<li><a href="https://vllm.ai/blog/2026-09-15-kimi-k3-dspark" target="_blank" rel="noopener">vLLM：How we trained the fastest DSpark for Kimi-K3（2026.09）</a></li>
+<li><a href="https://developer.nvidia.com/blog/introducing-nvfp4-for-efficient-and-accurate-low-precision-inference/" target="_blank" rel="noopener">NVIDIA Technical Blog：Introducing NVFP4 for Efficient and Accurate Low-Precision Inference</a></li>
+<li><a href="https://www.lmsys.org/blog/2026-09-16-nvfp4-kv-cache" target="_blank" rel="noopener">LMSYS / SGLang / Qwen / NVIDIA：Accelerating Long-Context and Agentic Inference with NVFP4 KV Cache（2026.09）</a></li>
+</ul>
+
+<p><strong>训练配合（QAT、训推一致、压缩与蒸馏）</strong></p>
+
+<ul>
+<li><a href="https://www.lmsys.org/blog/2026-01-26-int4-qat" target="_blank" rel="noopener">LMSYS：Squeezing 1TB Model Rollout into a Single H200: INT4 QAT RL End-to-End Practice（2026.01）</a></li>
+<li><a href="https://moonshotai.github.io/Kimi-K2/thinking.html" target="_blank" rel="noopener">Moonshot AI：Kimi K2 Thinking（INT4 W4A16 QAT）</a></li>
+<li><a href="https://arxiv.org/abs/2509.25149" target="_blank" rel="noopener">NVIDIA：Pretraining Large Language Models with NVFP4（arXiv:2509.25149）</a></li>
+<li><a href="https://www.lmsys.org/blog/2026-07-29-mxfp8-nvfp4-rl" target="_blank" rel="noopener">LMSYS / Miles：End-to-End MXFP8 and NVFP4 RL in Miles（2026.07）</a></li>
+<li><a href="https://arxiv.org/abs/2507.18071" target="_blank" rel="noopener">Qwen：Group Sequence Policy Optimization (GSPO)（arXiv:2507.18071）</a></li>
+<li><a href="https://fengyao.notion.site/off-policy-rl" target="_blank" rel="noopener">Feng Yao：Your Efficient RL Framework Secretly Brings You Off-Policy RL Training</a></li>
+</ul>
+
+<p><strong>部署系统（FreeToken &amp; MFlashKV）</strong></p>
+
+<ul>
+<li><a href="https://arxiv.org/abs/2608.16157" target="_blank" rel="noopener">FreeToken 论文（arXiv:2608.16157）</a> ｜ <a href="https://github.com/FlashML-org/FreeToken" target="_blank" rel="noopener">开源仓库 FlashML-org/FreeToken</a></li>
+<li><a href="https://github.com/MiniMax-AI/MFlashKV/blob/main/docs/MFlashKV-MiniMax.pdf" target="_blank" rel="noopener">MFlashKV 论文（MiniMax，2026.12）</a> ｜ <a href="https://github.com/MiniMax-AI/MFlashKV" target="_blank" rel="noopener">开源仓库 MiniMax-AI/MFlashKV</a></li>
+</ul>
+
+<p><strong>Agent 上下文与推理配合</strong></p>
+
+<ul>
+<li><a href="https://manus.im/blog/Context-Engineering-for-AI-Agents-Lessons-from-Building-Manus" target="_blank" rel="noopener">Manus Blog：Context Engineering for AI Agents: Lessons from Building Manus</a></li>
+<li><a href="https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents" target="_blank" rel="noopener">Anthropic Engineering：Effective context engineering for AI agents</a></li>
+</ul>
+
+          <nav class="article-footer-nav" aria-label="Article navigation">
+            <a href="../">← 返回 Blog 全部文章</a>
+            <a href="../deepseek-flash-strategy/">阅读前篇：DeepSeek Flash 系列 →</a>
+            <a href="../../">回到个人主页</a>
+          </nav>
+        </article>
+
+        <aside class="toc-rail" aria-label="Table of contents">
+          <p class="toc-title">On this page</p>
+          <ul class="toc-list">
+            <li><a class="toc-h2" href="#opening">开篇漫谈</a></li>
+<li><a class="toc-h2" href="#overview">背景与讨论主线</a></li>
+<li><a class="toc-h2" href="#part-1-architecture">一、模型架构：长上下文下历史记忆怎么存、怎么读</a></li>
+<li><a class="toc-h3" href="#sec-4">问题定义与演进</a></li>
+<li><a class="toc-h3" href="#sec-5">流派一：线性 Attention（写时压缩进定长 State）</a></li>
+<li><a class="toc-h3" href="#sec-6">流派二：稀疏 Attention（保留可寻址 KV，读时选 Top-K）</a></li>
+<li><a class="toc-h4" href="#sec-7">方向一：静态滑窗 SWA（上图 ①）</a></li>
+<li><a class="toc-h4" href="#sec-8">方向二：动态块 / Token 稀疏（上图 ② ③，代表：MiniMax M3 MSA、DeepSeek V3.2 DSA、Step 5）</a></li>
+<li><a class="toc-h4" href="#sec-9">方向三：1M 下的压缩复用与硬件对齐（上图 ④，代表：DeepSeek V4.1 CSA2、MiniMax M4 MSA2）</a></li>
+<li><a class="toc-h4" href="#sec-10">稀疏路线的权衡与适用场景</a></li>
+<li><a class="toc-h3" href="#sec-11">流派对比与衡量指标</a></li>
+<li><a class="toc-h2" href="#part-2-inference">二、推理：不改模型上限，减少显存读写搬运与串行等待</a></li>
+<li><a class="toc-h3" href="#sec-13">问题定义与演进</a></li>
+<li><a class="toc-h3" href="#sec-14">方向一：投机解码（用空闲算力换串行步数）</a></li>
+<li><a class="toc-h4" href="#sec-15">阶段一：特征级自回归与原生多头（EAGLE-3 / MTP）</a></li>
+<li><a class="toc-h4" href="#sec-16">阶段二：并行草稿（DFlash）</a></li>
+<li><a class="toc-h4" href="#sec-17">阶段三：顺序修正 + 置信度动态验证（DSpark）</a></li>
+<li><a class="toc-h4" href="#sec-18">投机解码的权衡与适用场景</a></li>
+<li><a class="toc-h3" href="#sec-19">方向二：低精度量化（缩小权重与 KV 搬运体积）</a></li>
+<li><a class="toc-h4" href="#sec-20">Blackwell 原生 4-bit（MXFP4 / NVFP4）与 4-bit KV Cache</a></li>
+<li><a class="toc-h4" href="#sec-21">量化的权衡与适用场景</a></li>
+<li><a class="toc-h3" href="#sec-22">衡量指标</a></li>
+<li><a class="toc-h2" href="#part-3-training">三、训练：把推理期事后修补做不到的能力提前训进模型</a></li>
+<li><a class="toc-h3" href="#sec-24">问题定义与演进</a></li>
+<li><a class="toc-h3" href="#sec-25">方向一：低精度与训推一致（从跨引擎 / FP8 到 4-bit）</a></li>
+<li><a class="toc-h3" href="#sec-26">方向二：把推理加速结构原生训进权重</a></li>
+<li><a class="toc-h3" href="#sec-27">应用的权衡</a></li>
+<li><a class="toc-h2" href="#part-4-system">四、部署系统：调配异构计算单元、多级存储与互联带宽</a></li>
+<li><a class="toc-h3" href="#sec-29">问题定义与演进</a></li>
+<li><a class="toc-h3" href="#sec-30">第一层：显存内与集群级调度底座（显存不溢出也要做）</a></li>
+<li><a class="toc-h3" href="#sec-31">第二层：异构计算分流与跨级存储配合（触及显存容量或成本上限时）</a></li>
+<li><a class="toc-h4" href="#sec-32">端侧代表：FreeToken（GPU + CPU 异构计算分流 + 显存 / 内存配合）</a></li>
+<li><a class="toc-h4" href="#sec-33">云端代表：MFlashKV（GPU 直驱 SSD + 解放远端 CPU + 模型前瞻配合）</a></li>
+<li><a class="toc-h3" href="#sec-34">权衡与衡量指标</a></li>
+<li><a class="toc-h2" href="#part-5-landscape">五、国内一线团队路线横向对照与主流组合范式</a></li>
+<li><a class="toc-h2" href="#extension">引申</a></li>
+<li><a class="toc-h2" href="#references">参考资料与延伸阅读</a></li>
+          </ul>
+        </aside>
+      </div>
+    </main>
+
+    <footer>
+      <span>Ning Zhang <span lang="zh">/ 张宁</span></span>
+      <span>Updated December 2026</span>
+      <a href="../">Blog</a>
+      <a href="../../">Home</a>
+      <a href="https://github.com/johnning2333">GitHub <span aria-hidden="true">↗</span></a>
+    </footer>
+  </div>
+
+  <button class="back-to-top" type="button" aria-label="Back to top" title="回到顶部">↑</button>
+  <script src="../blog.js" defer></script>
+</body>
+</html>
